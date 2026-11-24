@@ -1,5 +1,15 @@
 package com.my.project.llm.prompt;
 
+import com.alibaba.fastjson2.JSON;
+import com.my.project.llm.bo.PatternFeatureAnalysisBo.Observation;
+import com.my.project.llm.bo.PatternFeatureAnalysisReqBo;
+import com.my.project.llm.support.PatternSequenceEvidence;
+import org.apache.commons.lang3.StringUtils;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 public final class LotteryPatternAnalysisPrompt {
     private LotteryPatternAnalysisPrompt() { }
 
@@ -67,4 +77,73 @@ public final class LotteryPatternAnalysisPrompt {
         【本次输出校验反馈】
         {correction}
         """;
+
+    public static Parameters prepare(PatternFeatureAnalysisReqBo request) {
+        // value 由 Java 计算，模型使用已核实的逐期事实。
+        var draws = request.getObservations().stream()
+            .map(observation -> draw(observation, request.getCode()))
+            .toList();
+        return new Parameters(request, draws);
+    }
+
+    private static Map<String, Object> draw(Observation observation, String featureCode) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("position", observation.getPosition());
+        row.put("period", observation.getPeriod());
+        row.put("redBalls", observation.getRedBalls());
+        row.put("blueBall", observation.getBlueBall());
+        row.put("value", observation.getValue());
+        var prior = observation.getPriorColdHot();
+        if (prior != null) {
+            row.put("priorColdHot", "blueColdWarmHot".equals(featureCode)
+                ? Map.of("blueHotBalls", prior.getBlueHotBalls(),
+                    "blueWarmBalls", prior.getBlueWarmBalls(), "blueColdBalls", prior.getBlueColdBalls())
+                : Map.of("redHotBalls", prior.getRedHotBalls(),
+                    "redWarmBalls", prior.getRedWarmBalls(), "redColdBalls", prior.getRedColdBalls()));
+        }
+        return row;
+    }
+
+    public static final class Parameters {
+        private final PatternFeatureAnalysisReqBo request;
+        private final List<Map<String, Object>> draws;
+
+        private Parameters(PatternFeatureAnalysisReqBo request, List<Map<String, Object>> draws) {
+            this.request = request;
+            this.draws = draws;
+        }
+
+        public Map<String, Object> withFeedback(String correction) {
+            Map<String, Object> parameters = new LinkedHashMap<>();
+            parameters.put("label", request.getLabel());
+            parameters.put("definition", request.getDefinition());
+            parameters.put("valueFormat", valueFormat(request.getCode()));
+            parameters.put("allowed", JSON.toJSONString(request.getAllowedValues()));
+            parameters.put("draws", JSON.toJSONString(draws));
+            parameters.put("sequenceEvidence", PatternSequenceEvidence.describe(request));
+            parameters.put("sequenceContext", PatternSequenceEvidence.context(request));
+            parameters.put("summaryRule", PatternSequenceEvidence.requiresExactSummary(request)
+                ? "蓝球类别的形态描述必须逐字使用程序核实的走势事实；理由只写未来延续或切换假设，"
+                    + "不重新叙述历史次数、期号或序列，不使用最近、过去、此前、历史或几期等历史叙述。"
+                : "形态描述以已核实走势事实为依据，可补充30期背景。");
+            parameters.put("featureValues", JSON.toJSONString(request.getObservations().stream()
+                .map(Observation::getValue).toList()));
+            parameters.put("correction", StringUtils.defaultIfEmpty(correction, "按要求直接输出两个部分。"));
+            return parameters;
+        }
+    }
+
+    private static String valueFormat(String featureCode) {
+        return switch (featureCode) {
+            case "span" -> "value已是最大红球减最小红球的精确整数字符串，例如\"21\"，原样引用，不改成区间。";
+            case "sumRange" -> "value已是六个红球和值对应的候选闭区间，例如\"97-102\"，原样引用，不改成和值本身。";
+            case "sumTail" -> "value已是六个红球和值%10的字符串，原样引用；不是号码尾数。";
+            case "tail" -> "value已是0尾到9尾十项计数的冒号连接字符串，合计6，原样引用；候选池填尾数\"0\"到\"9\"，不是计数向量。";
+            case "coldWarmHot" -> "value已按该行priorColdHot计算热:温:冷三项计数，合计6，原样引用；禁止用最新池倒推过去。";
+            case "zone1Count", "zone2Count", "zone3Count" -> "value是该区当期开出的红球个数，0到6的字符串。按实际个数观察低位维持、短暂上探、回落或跳变；不是出现/未出现标记。";
+            case "blueOddEven", "blueBigSmall", "blueBigSmallOddEven", "blueRatio012", "blueColdWarmHot" ->
+                "value是单个蓝球的类别标签，直接引用；观察连续停留、交替与类别切换，不做红球比例或数量计算，也不把类别编号当成升降数值。";
+            default -> "value已按定义中的先后顺序统计个数，以英文冒号连接，合计6；每期原样引用为一项JSON字符串。";
+        };
+    }
 }

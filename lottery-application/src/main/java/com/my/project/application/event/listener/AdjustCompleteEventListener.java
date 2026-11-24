@@ -1,7 +1,7 @@
 package com.my.project.application.event.listener;
 
 import com.my.project.application.event.AdjustCompleteEvent;
-import com.my.project.application.selection.BuyRecordService;
+import com.my.project.application.selection.NumberRecommendationService;
 import com.my.project.application.selection.enums.BuyRecordType;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,10 +21,11 @@ import org.springframework.stereotype.Component;
 @AllArgsConstructor
 public class AdjustCompleteEventListener {
 
-    private final BuyRecordService buyRecordService;
+    private final NumberRecommendationService buyRecordService;
 
     @EventListener
     public void handleEvent(AdjustCompleteEvent event) {
-        buyRecordService.batchSave(event.getAdjustRespBo(), event.getDrawDate(), BuyRecordType.MANUAL);
+        buyRecordService.batchSave(event.getAdjustRespBo(), event.getDrawDate(), BuyRecordType.MANUAL,
+            event.getLlmCallLogId());
     }
 }

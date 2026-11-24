@@ -19,6 +19,7 @@ public final class RedTrendPatterns {
     private static final int MAX_CANDIDATES = 8;
     private static final int MAX_DIAGONAL_STEP = 3;
     private static final List<Integer> NEIGHBOR_STEPS = List.of(-1, 1);
+    private static final List<Integer> COMPACT_ROW_OFFSETS = List.of(-2, -1, 1, 2);
 
     private final List<Set<Integer>> hits;
     private final int lastRow;
@@ -46,6 +47,8 @@ public final class RedTrendPatterns {
         patterns.bridgeAnchoredRuns();
         patterns.findThreeRowDiagonals();
         patterns.findNeighborDiagonals();
+        // 历史局部图形只补线，不作为新的候选外推依据。
+        patterns.findCompactShapes();
         return patterns;
     }
 
@@ -132,8 +135,49 @@ public final class RedTrendPatterns {
         }
     }
 
+    private void findCompactShapes() {
+        for (int row = 0; row <= lastRow; row++) {
+            for (int number : hits.get(row)) {
+                if (hit(row, number + 2)) {
+                    connectCompactShapes(new Point(row, number), new Point(row, number + 2));
+                }
+            }
+        }
+    }
+
+    private void connectCompactShapes(Point left, Point right) {
+        for (int gap : COMPACT_ROW_OFFSETS) {
+            var apex = new Point(left.row() + gap, left.number() + 1);
+            if (!hit(apex.row(), apex.number())) {
+                continue;
+            }
+            segments.add(new Segment(left, right));
+            connectShapeSide(left, apex);
+            connectShapeSide(right, apex);
+        }
+        if (hit(left.row(), left.number() + 1)) {
+            return;
+        }
+        for (int gap : NEIGHBOR_STEPS) {
+            connectAngledRun(left, right, left, new Point(left.row() + gap, left.number() - 1));
+            connectAngledRun(left, right, right, new Point(right.row() + gap, right.number() + 1));
+        }
+    }
+
+    private void connectAngledRun(Point left, Point right, Point endpoint, Point neighbor) {
+        if (!hit(neighbor.row(), neighbor.number())) {
+            return;
+        }
+        segments.add(new Segment(left, right));
+        connectShapeSide(endpoint, neighbor);
+    }
+
+    private void connectShapeSide(Point base, Point neighbor) {
+        segments.add(base.row() < neighbor.row() ? new Segment(base, neighbor) : new Segment(neighbor, base));
+    }
+
     private boolean hit(int row, int number) {
-        return row >= 0 && hits.get(row).contains(number);
+        return row >= 0 && row <= lastRow && hits.get(row).contains(number);
     }
 
     private boolean anchored(Point from, Point to) {

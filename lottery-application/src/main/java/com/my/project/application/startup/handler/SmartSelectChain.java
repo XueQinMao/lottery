@@ -1,7 +1,7 @@
 package com.my.project.application.startup.handler;
 
 import com.my.project.application.predict.cache.PredictionCandidateCache;
-import com.my.project.application.selection.BuyRecordService;
+import com.my.project.application.selection.NumberRecommendationService;
 import com.my.project.application.selection.SmartSelectService;
 import com.my.project.application.selection.model.StartupContextBo;
 import org.apache.commons.collections4.CollectionUtils;
@@ -18,11 +18,11 @@ public class SmartSelectChain extends AbstractStartupChain {
 
     private final SmartSelectService smartSelectService;
 
-    private final BuyRecordService buyRecordService;
+    private final NumberRecommendationService buyRecordService;
 
     private static final Integer BUDGET = 10;
 
-    public SmartSelectChain(SmartSelectService smartSelectService, BuyRecordService buyRecordService) {
+    public SmartSelectChain(SmartSelectService smartSelectService, NumberRecommendationService buyRecordService) {
         this.smartSelectService = smartSelectService;
         this.buyRecordService = buyRecordService;
     }

@@ -22,6 +22,7 @@ public class LotteryAdjustViewBo {
     private String conclusion;
     /** 本次推荐落盘文件名，如 adjust_20260916103000.json */
     private String fileName;
+    private String llmCallLogId;
     /** 本次推荐所依据的形态推算 */
     private FeatureForecastBo featureForecast;
     private List<PatternFeatureAnalysisBo> featureAnalysis;

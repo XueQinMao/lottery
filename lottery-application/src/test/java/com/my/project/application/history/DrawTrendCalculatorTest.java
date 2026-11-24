@@ -18,12 +18,19 @@ class DrawTrendCalculatorTest {
         var newest = record("2026002", 9, 1, 2, 3, 4, 5, 6);
         var result = DrawTrendCalculator.calculate(List.of(newest, oldest), 2);
         assertEquals(List.of("2026001", "2026002"), result.periods());
-        assertEquals(15, result.redFeatures().size());
-        assertEquals(5, result.blueFeatures().size());
+        assertEquals(18, result.redFeatures().size());
+        assertEquals(6, result.blueFeatures().size());
+        assertEquals(java.util.Arrays.asList(null, 1), series(result.blueFeatures(), "blueDelta", "blueDelta").values());
         assertEquals(List.of(2, 6), series(result.redFeatures(), "zones", "zone1").values());
         assertEquals(List.of(4, 3), series(result.redFeatures(), "oddEven", "odd").values());
         assertEquals(List.of(102, 21), series(result.redFeatures(), "sum", "sum").values());
         assertEquals(List.of(32, 5), series(result.redFeatures(), "span", "span").values());
+        assertEquals(List.of(1, 1), series(result.redFeatures(), "extrema", "head").values());
+        assertEquals(List.of(33, 6), series(result.redFeatures(), "extrema", "tail").values());
+        assertEquals(java.util.Arrays.asList(null, 0), series(result.redFeatures(), "extremaDelta", "headDelta").values());
+        assertEquals(java.util.Arrays.asList(null, -27), series(result.redFeatures(), "extremaDelta", "tailDelta").values());
+        assertEquals(List.of(1, 0), series(result.redFeatures(), "zone2Size", "small").values());
+        assertEquals(List.of(1, 0), series(result.redFeatures(), "zone2Size", "big").values());
         assertEquals(List.of(3, 6), series(result.redFeatures(), "size", "small").values());
         assertEquals(List.of(1, 0), series(result.blueFeatures(), "size", "small").values());
         assertEquals(List.of(0, 1), series(result.blueFeatures(), "intervals", "zone3").values());
@@ -123,7 +130,7 @@ class DrawTrendCalculatorTest {
             }
             int drawIndex = index;
             for (var group : result.blueFeatures()) {
-                if (!group.code().equals("coldHot")) {
+                if (!List.of("coldHot", "blueDelta").contains(group.code())) {
                     assertEquals(1, group.series().stream().mapToInt(s -> s.values().get(drawIndex)).sum());
                 }
             }

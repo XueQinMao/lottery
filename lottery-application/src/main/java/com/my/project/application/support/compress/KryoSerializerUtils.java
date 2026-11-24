@@ -3,7 +3,6 @@ package com.my.project.application.support.compress;
 import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
-import com.my.project.infrastructure.persistence.entity.PredictRecord;
 import java.io.ByteArrayOutputStream;
 
 /**
@@ -18,8 +17,6 @@ public class KryoSerializerUtils {
     private static final ThreadLocal<Kryo> KRYO_INSTANCES = ThreadLocal.withInitial(() -> {
         Kryo kryo = new Kryo();
         kryo.setRegistrationRequired(false); // 不强制注册，方便扩展
-        // 注册你需要序列化的类（提升性能）
-        kryo.register(PredictRecord.class);
         return kryo;
     });
 

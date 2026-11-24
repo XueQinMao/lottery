@@ -6,7 +6,12 @@ import com.my.project.application.feature.dto.FeatureTrendForecast.Summary;
 import com.my.project.application.history.HistoryRecordService;
 import com.my.project.application.learning.DrawLearningService;
 import com.my.project.application.report.LotteryReportService;
+import com.my.project.infrastructure.persistence.entity.NumberRecord;
 import com.my.project.infrastructure.persistence.entity.HistoryRecord;
+import com.my.project.infrastructure.persistence.mapper.LlmCallLogMapper.ReviewCall;
+import com.my.project.infrastructure.persistence.repository.NumberRecordRepository;
+import com.my.project.infrastructure.persistence.repository.LlmCallLogRepository;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.my.project.llm.bo.LotteryAdjustRespBo.AdjustedTicket;
 import com.my.project.llm.bo.LotteryAdjustRespBo.ComplexTicket;
 import com.my.project.llm.bo.LotteryAdjustRespBo.FinalRecommendation;
@@ -22,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -35,7 +41,10 @@ class DrawReviewServiceTest {
     private final FeatureTrendForecastService forecasts = mock(FeatureTrendForecastService.class);
     private final LotteryReportService reports = mock(LotteryReportService.class);
     private final DrawLearningService learning = mock(DrawLearningService.class);
-    private final DrawReviewService service = new DrawReviewService(history, forecasts, reports, learning);
+    private final LlmCallLogRepository calls = mock(LlmCallLogRepository.class);
+    private final NumberRecordRepository tickets = mock(NumberRecordRepository.class);
+    private final DrawReviewService service = new DrawReviewService(history, forecasts, reports, learning,
+        new RecommendationReviewSessions(calls, tickets));
 
     @Test
     void evaluatesSavedCandidatesAndExcludesPredictionsAtOrAfterDrawTime() {
@@ -56,7 +65,21 @@ class DrawReviewServiceTest {
                 assertThat(feature.status()).isEqualTo(DrawReview.FeatureStatus.ALTERNATE_HIT);
             });
         assertThat(review.featureSummary())
-            .isEqualTo(new DrawReview.FeatureSummary(1, 1, 1, 12, 1));
+            .isEqualTo(new DrawReview.FeatureSummary(1, 1, 1, 13, 1));
+    }
+
+    @Test
+    void reviewsBlueDeltaAgainstThePreviousDraw() {
+        var previous = HistoryRecord.builder().period("2026131").special(8).build();
+        when(history.findRecordsEndingAt(PERIOD, 31)).thenReturn(List.of(draw(), previous));
+        when(forecasts.findPeriod(PERIOD)).thenReturn(List.of(forecast("blueDelta", List.of("0", "-4"), BEFORE)));
+
+        assertThat(service.find(PERIOD).orElseThrow().features()).filteredOn(feature -> feature.code().equals("blueDelta"))
+            .singleElement().satisfies(feature -> {
+                assertThat(feature.actual()).isEqualTo("-4");
+                assertThat(feature.matchedRank()).isEqualTo(2);
+                assertThat(feature.status()).isEqualTo(DrawReview.FeatureStatus.ALTERNATE_HIT);
+            });
     }
 
     @Test
@@ -115,12 +138,67 @@ class DrawReviewServiceTest {
         report.setNumberTrendObservations(List.of(new NumberTrendObservation(Ball.RED, 2),
             new NumberTrendObservation(Ball.RED, 20)));
         when(learning.archivedReview(PERIOD)).thenReturn(Optional.of(archived));
+        when(history.findRecordsEndingAt(PERIOD, 2)).thenReturn(List.of(draw(),
+            HistoryRecord.builder().period("2026131").special(8).build()));
         when(reports.findRecommendation(report.getFileName(), PERIOD, CUTOFF)).thenReturn(Optional.of(report));
 
         var restored = service.find(PERIOD).orElseThrow().recommendations().getFirst();
         assertThat(restored.redTrend()).isEqualTo(new DrawReview.RedTrend(List.of(2, 20), List.of(2)));
         assertThat(restored.tickets()).isEqualTo(recommendation.tickets());
         assertThat(recommendation.redTrend()).isNull();
+        assertThat(service.find(PERIOD).orElseThrow().features()).singleElement().satisfies(feature -> {
+            assertThat(feature.actual()).isEqualTo("-4");
+            assertThat(feature.status()).isEqualTo(DrawReview.FeatureStatus.NOT_PREDICTED);
+        });
+    }
+
+    @Test
+    void linksExistingReportsOnceAndExcludesCallsCompletedAfterTheDrawDeadline() {
+        var date = draw().getOpenDate();
+        var report = ordinaryRecommendation();
+        var hits = new LotteryAdjustViewBo.FeatureHitSummary();
+        hits.setMainHitCount(7);
+        hits.setAltHitCount(5);
+        hits.setMissCount(4);
+        report.setAdjustedTicketHits(List.of(hits));
+        long link = 9_007_199_254_740_993L;
+        when(history.getLatestRecords(31)).thenReturn(List.of(draw()));
+        when(reports.findRecommendations(PERIOD, CUTOFF)).thenReturn(List.of(report));
+        when(calls.findReviewCalls(date, date)).thenReturn(List.of(
+            new ReviewCall(date, link, BEFORE.minusSeconds(1), "qwen4-max"),
+            new ReviewCall(date, link + 1, CUTOFF, "late-model")));
+        when(tickets.list(argThat((Wrapper<NumberRecord> query) -> query != null))).thenReturn(List.of(
+            linkedTicket(link), linkedTicket(link + 1)));
+
+        assertThat(service.find(null).orElseThrow().recommendations()).singleElement().satisfies(item -> {
+            assertThat(item.fileName()).isEqualTo(report.getFileName());
+            assertThat(item.llmCallLogId()).isEqualTo(Long.toString(link));
+            assertThat(item.llmModel()).isEqualTo("qwen4-max");
+            assertThat(item.tickets().getFirst().featureMatch()).isEqualTo(new DrawReview.FeatureMatch(7, 5, 4));
+        });
+    }
+
+    @Test
+    void includesAnArchivedPeriodsLinkedTicketsWhenTheReportFileIsMissing() {
+        var date = draw().getOpenDate();
+        var actual = new DrawReview.Draw(PERIOD, date, WINNING_REDS, 4);
+        when(learning.archivedReview(PERIOD)).thenReturn(Optional.of(new DrawReview(actual,
+            new DrawReview.FeatureSummary(0, 0, 0, 0, 0), List.of(), List.of())));
+        when(calls.findReviewCalls(date, date)).thenReturn(List.of(new ReviewCall(date, 123L, BEFORE, "qwen4-max")));
+        when(tickets.list(argThat((Wrapper<NumberRecord> query) -> query != null))).thenReturn(List.of(linkedTicket(123L)));
+
+        assertThat(service.find(PERIOD).orElseThrow().recommendations()).singleElement().satisfies(item -> {
+            assertThat(item.llmCallLogId()).isEqualTo("123");
+            assertThat(item.tickets()).singleElement().satisfies(ticket -> {
+                assertThat(ticket.kind()).isEqualTo(DrawReview.TicketKind.RECOMMENDED);
+                assertThat(ticket.result().redHits()).containsExactly(2, 12, 23);
+            });
+        });
+    }
+
+    private static NumberRecord linkedTicket(long id) {
+        return NumberRecord.builder().llmCallLogId(id).llmTicketIndex(2).redBalls("2,8,12,19,20,23")
+            .blueBalls("4").build();
     }
 
     private static LotteryAdjustViewBo ordinaryRecommendation() {

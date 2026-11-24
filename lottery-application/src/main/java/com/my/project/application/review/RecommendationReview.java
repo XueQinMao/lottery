@@ -2,6 +2,7 @@ package com.my.project.application.review;
 
 import com.my.project.application.enums.PrizeLevelEnum;
 import com.my.project.application.review.DrawReview.Draw;
+import com.my.project.application.review.DrawReview.FeatureMatch;
 import com.my.project.application.review.DrawReview.PrizeCount;
 import com.my.project.application.review.DrawReview.Recommendation;
 import com.my.project.application.review.DrawReview.RedTrend;
@@ -9,12 +10,18 @@ import com.my.project.application.review.DrawReview.Ticket;
 import com.my.project.application.review.DrawReview.TicketKind;
 import com.my.project.application.review.DrawReview.TicketResult;
 import com.my.project.application.support.SsqCombinationUtils;
+import com.my.project.infrastructure.persistence.entity.NumberRecord;
+import com.my.project.infrastructure.persistence.mapper.LlmCallLogMapper.ReviewCall;
+import com.my.project.llm.bo.HybridRecommendationInput;
 import com.my.project.llm.bo.LotteryAdjustRespBo.AdjustedTicket;
 import com.my.project.llm.bo.LotteryAdjustViewBo;
+import com.my.project.llm.bo.LotteryAdjustViewBo.FeatureHitSummary;
 import com.my.project.llm.bo.NumberTrendObservation;
 import com.my.project.llm.bo.NumberTrendObservation.Ball;
 
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -31,7 +38,11 @@ public final class RecommendationReview {
     public static Optional<Recommendation> evaluate(Draw draw, LotteryAdjustViewBo report) {
         var tickets = new ArrayList<Ticket>();
         if (report.getAdjustedTickets() != null) {
-            report.getAdjustedTickets().forEach(ticket -> adjusted(draw, ticket).ifPresent(tickets::add));
+            for (int index = 0; index < report.getAdjustedTickets().size(); index++) {
+                var match = featureMatch(report.getAdjustedTicketHits(), index);
+                adjusted(draw, report.getAdjustedTickets().get(index))
+                    .map(ticket -> ticket.withFeatureMatch(match)).ifPresent(tickets::add);
+            }
         }
         var finalRecommendation = report.getFinalRecommendation();
         if (finalRecommendation != null) {
@@ -50,14 +61,65 @@ public final class RecommendationReview {
                     evaluateNumbers(draw, complex.getRedBalls(), complex.getBlueBalls()), null));
             }
         }
+        return summarize(tickets, report.getFileName(), report.getGeneratedAt(), report.getSourcePeriod(),
+            redTrend(draw, report), report.getLlmCallLogId(), null);
+    }
+
+    static Optional<Recommendation> evaluate(Draw draw, ReviewCall call, List<NumberRecord> rows) {
+        var tickets = rows.stream().flatMap(row -> storedTicket(draw, row).stream()).toList();
+        return summarize(tickets, null, call.finishedAt(), null, null, call.id().toString(), call.modelName());
+    }
+
+    private static Optional<Recommendation> summarize(List<Ticket> tickets, String fileName, Instant generatedAt,
+            String sourcePeriod, RedTrend trend, String callLogId, String modelName) {
         if (tickets.isEmpty()) return Optional.empty();
 
         long totalBets = tickets.stream().mapToLong(ticket -> ticket.result().totalBets()).sum();
         long winningBets = tickets.stream().mapToLong(ticket -> ticket.result().winningBets()).sum();
         int bestPrize = tickets.stream().mapToInt(ticket -> ticket.result().bestPrize())
             .filter(level -> level > 0).min().orElse(0);
-        return Optional.of(new Recommendation(report.getFileName(), report.getGeneratedAt(), report.getSourcePeriod(),
-            List.copyOf(tickets), totalBets, winningBets, bestPrize, redTrend(draw, report)));
+        return Optional.of(new Recommendation(fileName, generatedAt, sourcePeriod,
+            List.copyOf(tickets), totalBets, winningBets, bestPrize, trend, callLogId, modelName));
+    }
+
+    private static FeatureMatch featureMatch(List<FeatureHitSummary> hits, int index) {
+        if (hits == null || index >= hits.size() || hits.get(index) == null) {
+            return null;
+        }
+        var summary = hits.get(index);
+        return new FeatureMatch(summary.getMainHitCount(), summary.getAltHitCount(), summary.getMissCount());
+    }
+
+    private static Optional<Ticket> storedTicket(Draw draw, NumberRecord row) {
+        int position = row.getLlmTicketIndex();
+        var reds = parseNumbers(row.getRedBalls());
+        var blues = parseNumbers(row.getBlueBalls());
+        if (position == HybridRecommendationInput.SINGLE_COUNT + 1) {
+            if (!valid(reds, RED_COUNT, MAX_RED) || !valid(blues, 1, MAX_BLUE)) {
+                return Optional.empty();
+            }
+            return Optional.of(new Ticket(TicketKind.COMPLEX, null, evaluateNumbers(draw, reds, blues), null));
+        }
+        if (blues.size() != 1 || position < 1 || position > HybridRecommendationInput.SINGLE_COUNT) {
+            return Optional.empty();
+        }
+        var originalBlues = parseNumbers(row.getOriBlueBall());
+        var original = originalBlues.size() == 1
+            ? single(draw, parseNumbers(row.getOriRedBalls()), originalBlues.getFirst()).orElse(null) : null;
+        var kind = position == 1 ? TicketKind.OPTIMIZED
+            : position <= 1 + HybridRecommendationInput.RECOMMENDED_COUNT ? TicketKind.RECOMMENDED : TicketKind.FULL_MATCH;
+        return single(draw, reds, blues.getFirst()).map(result -> new Ticket(kind, null, result, original));
+    }
+
+    private static List<Integer> parseNumbers(String numbers) {
+        if (numbers == null || numbers.isBlank()) {
+            return List.of();
+        }
+        try {
+            return Arrays.stream(numbers.split(",", -1)).map(String::strip).map(Integer::valueOf).toList();
+        } catch (NumberFormatException invalid) {
+            return List.of();
+        }
     }
 
     static RedTrend redTrend(Draw draw, LotteryAdjustViewBo report) {

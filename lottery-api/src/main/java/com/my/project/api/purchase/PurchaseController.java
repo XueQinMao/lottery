@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 
 import com.my.project.api.response.ApiResponse;
 import com.my.project.application.enums.PrizeLevelEnum;
-import com.my.project.application.selection.BuyRecordService;
+import com.my.project.application.selection.NumberRecommendationService;
 import com.my.project.application.selection.vo.BuyRecordVo;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,7 +24,7 @@ import java.util.Map;
 @RequestMapping("/api/buy")
 public class PurchaseController {
 
-    private final BuyRecordService buyRecordService;
+    private final NumberRecommendationService buyRecordService;
 
     @GetMapping()
     public ApiResponse<Map<PrizeLevelEnum, List<BuyRecordVo>>> getByOpenDate() {

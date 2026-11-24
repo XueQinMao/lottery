@@ -57,12 +57,28 @@ public final class DrawTrendCalculator {
         groups.add(roads(rows, "tailRoad", "凤尾 012 路", "凤尾为当期最大红球；1=属于该路，0=不属于。", true,
             (s, road) -> flag(s.draw().reds().getLast() % 3 == road)));
         groups.add(size(rows, false));
+        groups.add(group(rows, "extrema", "龙头与凤尾号码", "排序后的最小和最大红球号码。", false, 1, 33,
+            List.of(metric("head", "龙头号码", s -> s.draw().reds().getFirst()),
+                metric("tail", "凤尾号码", s -> s.draw().reds().getLast()))));
+        groups.add(extremaDelta(rows));
+        groups.add(group(rows, "zone2Size", "二区大小个数", "二区12–16为小，17–22为大，两项合计为二区球数。", false, 0, 6,
+            List.of(metric("small", "二区小号 · 12–16", s -> s.redCount(n -> n >= 12 && n <= 16)),
+                metric("big", "二区大号 · 17–22", s -> s.redCount(n -> n >= 17 && n <= 22)))));
         for (int zone = 1; zone <= 3; zone++) {
             int selectedZone = zone;
             groups.add(temperature(rows, "zone" + zone + "ColdHot", zoneLabel(zone) + "冷温热", false,
                 n -> (n - 1) / 11 + 1 == selectedZone));
         }
         return groups;
+    }
+
+    private static Group extremaDelta(List<Snapshot> rows) {
+        var head = IntStream.range(0, rows.size()).mapToObj(index -> index == 0 ? null
+            : rows.get(index).draw().reds().getFirst() - rows.get(index - 1).draw().reds().getFirst()).toList();
+        var tail = IntStream.range(0, rows.size()).mapToObj(index -> index == 0 ? null
+            : rows.get(index).draw().reds().getLast() - rows.get(index - 1).draw().reds().getLast()).toList();
+        return new Group("extremaDelta", "龙头凤尾变化量", "本期端点号码减上期端点号码，首期无对照留空。",
+            false, -32, 32, List.of(series("headDelta", "龙头变化量", head), series("tailDelta", "凤尾变化量", tail)));
     }
 
     private static List<Group> blueFeatures(List<Snapshot> rows) {
@@ -72,7 +88,16 @@ public final class DrawTrendCalculator {
             group(rows, "intervals", "四区间分布", "1–4、5–8、9–12、13–16；1=落入该区间，0=未落入。", true, 0, 1,
                 IntStream.rangeClosed(1, 4).mapToObj(zone -> metric("zone" + zone,
                     (zone * 4 - 3) + "–" + zone * 4,
-                    s -> flag((s.draw().blue() - 1) / 4 + 1 == zone))).toList()), size(rows, true));
+                    s -> flag((s.draw().blue() - 1) / 4 + 1 == zone))).toList()), size(rows, true), blueDelta(rows));
+    }
+
+    private static Group blueDelta(List<Snapshot> rows) {
+        var values = IntStream.range(0, rows.size()).mapToObj(index -> index == 0 ? null
+            : rows.get(index).draw().blue() - rows.get(index - 1).draw().blue()).toList();
+        String code = "blueDelta";
+        String label = "蓝球两期差值";
+        return new Group(code, label, "本期蓝球号码减去上一期蓝球号码。所选区间首期留空，均值按其余期次计算。",
+            false, -15, 15, List.of(series(code, label, values)));
     }
 
     private static Group parity(List<Snapshot> rows, boolean blue) {
@@ -118,12 +143,13 @@ public final class DrawTrendCalculator {
 
     private static Group group(List<Snapshot> rows, String code, String label, String description,
                                boolean occurrence, int min, int max, List<Metric> metrics) {
-        return new Group(code, label, description, occurrence, min, max, metrics.stream().map(metric -> {
-            List<Integer> values = rows.stream().map(metric.value()).toList();
-            int total = values.stream().filter(Objects::nonNull).mapToInt(Integer::intValue).sum();
-            int count = (int) values.stream().filter(Objects::nonNull).count();
-            return new Series(metric.code(), metric.label(), values, count == 0 ? 0 : (double) total / count, total, count);
-        }).toList());
+        return new Group(code, label, description, occurrence, min, max, metrics.stream().map(metric ->
+            series(metric.code(), metric.label(), rows.stream().map(metric.value()).toList())).toList());
+    }
+
+    private static Series series(String code, String label, List<Integer> values) {
+        var stats = values.stream().filter(Objects::nonNull).mapToInt(Integer::intValue).summaryStatistics();
+        return new Series(code, label, values, stats.getAverage(), (int) stats.getSum(), (int) stats.getCount());
     }
 
     private static Metric metric(String code, String label, Function<Snapshot, Integer> value) {

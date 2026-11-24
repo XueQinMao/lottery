@@ -9,6 +9,12 @@ const SIDEBAR_KEY = "lottery-ui.sidebar-collapsed";
 const PAGES: { match: (pathname: string) => boolean; title: string; sub: string; showHeading?: boolean }[] =
   [
     {
+      match: (p) => p.startsWith("/agent"),
+      title: "复盘助手",
+      sub: "",
+      showHeading: false,
+    },
+    {
       match: (p) => p.startsWith("/number-trend"),
       title: "号码走势图",
       sub: "",
@@ -29,6 +35,12 @@ const PAGES: { match: (pathname: string) => boolean; title: string; sub: string;
     {
       match: (p) => p.startsWith("/llm-recommend"),
       title: "LLM 推荐",
+      sub: "",
+      showHeading: false,
+    },
+    {
+      match: (p) => p.startsWith("/llm-call-logs"),
+      title: "LLM记录",
       sub: "",
       showHeading: false,
     },

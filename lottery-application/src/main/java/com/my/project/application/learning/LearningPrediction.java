@@ -13,4 +13,7 @@ final class LearningPrediction {
 
     record Numbers(Instant publishedAt, Version active, Version trial, LotteryAdjustRespBo formal,
                    LotteryAdjustRespBo challenger, long candidateSeed, long randomSeed) { }
+
+    record BlueCoverage(Instant publishedAt, String callLogId, LotteryAdjustRespBo formal,
+                        LotteryAdjustRespBo trial) { }
 }

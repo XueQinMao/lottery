@@ -5,6 +5,7 @@ import com.my.project.application.learning.LearningReport;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.IntStream;
 
 public record DrawReview(Draw draw, FeatureSummary featureSummary, List<Feature> features,
                          List<Recommendation> recommendations, LearningReport learning) {
@@ -29,10 +30,25 @@ public record DrawReview(Draw draw, FeatureSummary featureSummary, List<Feature>
 
     public record Recommendation(String fileName, Instant generatedAt, String sourcePeriod,
                                  List<Ticket> tickets, long totalBets, long winningBets, int bestPrize,
-                                 RedTrend redTrend) {
-        public Recommendation withRedTrend(RedTrend trend) {
+                                 RedTrend redTrend, String llmCallLogId, String llmModel) {
+        public Recommendation withLlmCall(String id, String model) {
             return new Recommendation(fileName, generatedAt, sourcePeriod, tickets, totalBets, winningBets,
-                bestPrize, trend);
+                bestPrize, redTrend, id, model);
+        }
+
+        public Recommendation withReportDetails(Recommendation report) {
+            var restored = tickets;
+            if (tickets.size() == report.tickets.size()) {
+                restored = IntStream.range(0, tickets.size()).mapToObj(index -> {
+                    var ticket = tickets.get(index);
+                    var saved = report.tickets.get(index);
+                    return ticket.featureMatch() == null && ticket.kind() == saved.kind()
+                        && ticket.result().equals(saved.result()) ? ticket.withFeatureMatch(saved.featureMatch()) : ticket;
+                }).toList();
+            }
+            return new Recommendation(fileName, generatedAt, sourcePeriod, restored, totalBets, winningBets, bestPrize,
+                redTrend == null ? report.redTrend : redTrend,
+                llmCallLogId == null ? report.llmCallLogId : llmCallLogId, llmModel);
         }
     }
 
@@ -45,7 +61,18 @@ public record DrawReview(Draw draw, FeatureSummary featureSummary, List<Feature>
 
     public enum TicketKind { OPTIMIZED, RECOMMENDED, FULL_MATCH, SINGLE, COMPLEX }
 
-    public record Ticket(TicketKind kind, String label, TicketResult result, TicketResult original) { }
+    public record Ticket(TicketKind kind, String label, TicketResult result, TicketResult original,
+                         FeatureMatch featureMatch) {
+        public Ticket(TicketKind kind, String label, TicketResult result, TicketResult original) {
+            this(kind, label, result, original, null);
+        }
+
+        public Ticket withFeatureMatch(FeatureMatch match) {
+            return new Ticket(kind, label, result, original, match);
+        }
+    }
+
+    public record FeatureMatch(Integer mainHits, Integer alternateHits, Integer misses) { }
 
     public record TicketResult(List<Integer> reds, List<Integer> blues, List<Integer> redHits,
                                boolean blueHit, long totalBets, long winningBets, int bestPrize,

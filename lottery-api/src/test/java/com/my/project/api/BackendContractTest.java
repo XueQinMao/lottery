@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.my.project.api.diagnostics.DiagnosticsController;
 import com.my.project.api.history.DrawReviewController;
 import com.my.project.api.history.HistoryController;
+import com.my.project.api.history.RecommendationDiagnosticsController;
 import com.my.project.api.llm.LlmController;
 import com.my.project.api.llm.LlmReportController;
 import com.my.project.api.llm.LlmTaskController;
@@ -21,12 +22,14 @@ import com.my.project.application.history.DrawSynchronizationService;
 import com.my.project.application.feature.ZoneTrendAnalysisService;
 import com.my.project.api.llm.ZoneTrendController;
 import com.my.project.application.predict.PredictCacheService;
-import com.my.project.application.predict.PredictHitRecordService;
-import com.my.project.application.predict.PredictRecordService;
+import com.my.project.application.predict.NumberSettlementService;
+import com.my.project.application.predict.NumberPredictionService;
 import com.my.project.application.report.LotteryReportService;
 import com.my.project.application.review.DrawReview;
 import com.my.project.application.review.DrawReviewService;
-import com.my.project.application.selection.BuyRecordService;
+import com.my.project.application.review.RecommendationDiagnosticsService;
+import com.my.project.application.review.RecommendationDiagnosticsService.PeriodDiagnostics;
+import com.my.project.application.selection.NumberRecommendationService;
 import com.my.project.application.selection.SmartSelectService;
 import com.my.project.llm.bo.LotteryAdjustViewBo;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,19 +60,21 @@ class BackendContractTest {
     private final ZoneTrendAnalysisService zoneTrends = mock(ZoneTrendAnalysisService.class);
     private final FeatureTrendForecastService featureTrends = mock(FeatureTrendForecastService.class);
     private final DrawReviewService reviews = mock(DrawReviewService.class);
+    private final RecommendationDiagnosticsService recommendationDiagnostics = mock(RecommendationDiagnosticsService.class);
     private MockMvc mvc;
 
     @BeforeEach
     void setup() {
-        var predictions = mock(PredictRecordService.class);
-        var hits = mock(PredictHitRecordService.class);
+        var predictions = mock(NumberPredictionService.class);
+        var hits = mock(NumberSettlementService.class);
         mvc = MockMvcBuilders.standaloneSetup(new HistoryController(history, mock(DrawSynchronizationService.class)),
             new PredictionController(predictions, hits, mock(PredictCacheService.class)),
-            new PurchaseController(mock(BuyRecordService.class)),
+            new PurchaseController(mock(NumberRecommendationService.class)),
             new SelectionController(mock(SmartSelectService.class)),
             new DiagnosticsController(predictions, history, hits),
             new LlmController(analysis), new LlmTaskController(tasks), new LlmReportController(reports), new ZoneTrendController(zoneTrends),
-            new FeatureTrendForecastController(featureTrends), new DrawReviewController(reviews)).build();
+            new FeatureTrendForecastController(featureTrends), new DrawReviewController(reviews),
+            new RecommendationDiagnosticsController(recommendationDiagnostics)).build();
     }
 
     @Test
@@ -82,7 +87,7 @@ class BackendContractTest {
         try (var fixture = getClass().getResourceAsStream("/contracts/backend-routes.json")) {
             var expected = new ObjectMapper().readValue(fixture, new TypeReference<List<String>>() { });
             assertEquals(new TreeSet<>(expected), actual);
-            assertEquals(30, actual.size());
+            assertEquals(31, actual.size());
         }
     }
 
@@ -99,6 +104,22 @@ class BackendContractTest {
         mvc.perform(get("/api/history/reviews").param("period", "2026133"))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value(404));
+    }
+
+    @Test
+    void exposesRecommendationDiagnosticsIndependentlyOfTheDrawReview() throws Exception {
+        when(recommendationDiagnostics.find("2026132")).thenReturn(
+            Optional.of(new PeriodDiagnostics("2026132", 3, List.of())));
+
+        mvc.perform(get("/api/history/reviews/recommendation-diagnostics").param("period", "2026132"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.period").value("2026132"))
+            .andExpect(jsonPath("$.data.samplePeriods").value(3));
+        mvc.perform(get("/api/history/reviews/recommendation-diagnostics").param("period", "2026133"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/history/reviews/recommendation-diagnostics"))
+            .andExpect(status().isBadRequest());
+        verifyNoInteractions(reviews);
     }
 
     @Test
@@ -149,7 +170,7 @@ class BackendContractTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200))
             .andExpect(jsonPath("$.data.periods[0]").value("2026001"))
             .andExpect(jsonPath("$.data.redFeatures.length()").value(15))
-            .andExpect(jsonPath("$.data.blueFeatures.length()").value(5))
+            .andExpect(jsonPath("$.data.blueFeatures.length()").value(6))
             .andExpect(jsonPath("$.data.redFeatures[0].series[0].values[0]").isEmpty());
         mvc.perform(get("/api/history/draw-trends")).andExpect(status().isOk());
         verify(history).analyzeDrawTrends(100, null);

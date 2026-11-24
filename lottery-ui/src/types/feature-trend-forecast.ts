@@ -3,6 +3,33 @@ import type { ColdHotAnalysis } from "@/types/llm-analysis";
 
 export interface FeatureTrendInput {
   endPeriod: string;
+  referenceBlue?: number | null;
+  context?: {
+    version: number;
+    targetGroupCodes: string[];
+    draws: { period: string; reds: number[]; blue: number }[];
+    temperatureBasisPeriod: string;
+    latestBlue?: number | null;
+    numbers: {
+      number: number;
+      zone?: number | null;
+      interval?: string | null;
+      parity: string;
+      road: string;
+      size: string;
+      primeType?: string | null;
+      ending?: number | null;
+      temperature: string;
+    }[];
+    pools: {
+      zone?: number | null;
+      temperature: string;
+      count: number;
+      primes: number;
+      odds: number;
+      small: number;
+    }[];
+  } | null;
   periods: string[];
   groups: {
     code: string;

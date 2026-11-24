@@ -35,7 +35,10 @@ final class NumberLearning {
         var originalTicket = tickets.get(slot);
         var originalCandidate = candidate(originalTicket.getAdjustedRedBalls(), originalTicket.getAdjustedBlueBall(), input);
         Set<Ticket> occupied = new LinkedHashSet<>();
-        for (var ticket : tickets) occupied.add(new Ticket(ticket.getAdjustedRedBalls(), ticket.getAdjustedBlueBall()));
+        for (var ticket : tickets) {
+            var sortedReds = ticket.getAdjustedRedBalls().stream().sorted().toList();
+            occupied.add(new Ticket(sortedReds, ticket.getAdjustedBlueBall()));
+        }
         var pool = new ArrayList<Candidate>();
         pool.add(originalCandidate);
         var trendReds = input.redTrendNumbers();

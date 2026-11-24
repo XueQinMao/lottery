@@ -22,7 +22,7 @@ import java.time.LocalDate;
 /**
  * PredictCompleteEventListener
  *
- * <p>入库过滤：模型分落在历史命中分数的 P5~P95 主体区间内才写入 t_predict_result；
+ * <p>候选过滤：模型分落在历史命中分数的 P5~P95 主体区间内才进入选号缓存；
  * 区间外写文件归档。区间未配置时放行；概率为空或区间反向时不入库。
  *
  * @author 刘强

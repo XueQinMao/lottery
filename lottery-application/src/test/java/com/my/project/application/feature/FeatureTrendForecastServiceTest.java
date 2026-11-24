@@ -5,6 +5,7 @@ import com.my.project.application.learning.DrawLearningService;
 import com.my.project.application.feature.dto.FeatureTrendForecast.Run;
 import com.my.project.application.feature.support.ForecastTargetPeriod;
 import com.my.project.application.feature.support.FeatureTrendPreparation;
+import com.my.project.application.feature.support.FeatureTrendInputs;
 import com.my.project.application.history.HistoryRecordService;
 import com.my.project.application.history.vo.FeatureStatsVo;
 import com.my.project.application.support.analyse.ColdHotAnalysisUtils;
@@ -61,7 +62,8 @@ class FeatureTrendForecastServiceTest {
         var primes = IntStream.range(0, 30).map(index -> 2).boxed().toList();
         var tails = IntStream.range(0, 10).mapToObj(digit -> primes).toList();
         when(history.analyzeFeatureStats(30, SOURCE)).thenReturn(FeatureStatsVo.builder()
-            .periods(periods).primeCounts(primes).sumDeltaValues(deltas).tailCounts(tails).build());
+            .periods(periods).sumValues(IntStream.range(0, 30).mapToObj(index -> 93).toList())
+            .primeCounts(primes).sumDeltaValues(deltas).tailCounts(tails).build());
     }
 
     @Test void preparesAllRequestedChartGroupsInOneAlignedWindow() {
@@ -77,49 +79,60 @@ class FeatureTrendForecastServiceTest {
             Map.entry("redHead", List.of(3)), Map.entry("redTail", List.of(3)),
             Map.entry("redEndings", List.of(10)), Map.entry("blueTemperature", List.of(3)),
             Map.entry("blueParity", List.of(2)), Map.entry("blueRoad", List.of(3)),
-            Map.entry("blueSize", List.of(2)), Map.entry("blueInterval", List.of(4)));
+            Map.entry("blueSize", List.of(2)), Map.entry("blueInterval", List.of(4)),
+            Map.entry("blueDelta", List.of(1)));
         assertEquals(expected.size(), plan.items().size());
         for (var item : plan.items()) {
             assertEquals(periods, item.input().periods());
-            assertEquals(expected.get(item.code()), item.input().groups().stream().map(group -> group.series().size()).toList());
+            assertEquals(expected.get(item.code()), item.input().groups().stream()
+                .limit(expected.get(item.code()).size()).map(group -> group.series().size()).toList());
         }
         var sum = plan.items().stream().filter(item -> item.code().equals("redSum")).findFirst().orElseThrow().input();
         assertNull(sum.groups().get(1).series().getFirst().values().getFirst());
         assertTrue(sum.groups().get(1).min() < 0);
+        var delta = plan.items().stream().filter(item -> item.code().equals("blueDelta")).findFirst().orElseThrow().input();
+        assertEquals(8, delta.referenceBlue());
+        assertNull(delta.groups().getFirst().series().getFirst().values().getFirst());
+        assertEquals(0, delta.groups().getFirst().series().getFirst().values().getLast());
         verifyNoInteractions(model);
     }
 
     @Test void rejectsMismatchedImagesThenStoresValidatedValuesAndReusesTheSavedResult() throws Exception {
-        var input = service.prepare().items().stream().filter(item -> item.code().equals("blueParity"))
+        var kind = FeatureTrendKind.BLUE_DELTA;
+        var input = service.prepare().items().stream().filter(item -> item.code().equals(kind.code()))
             .findFirst().orElseThrow().input();
         var saved = new AtomicReference<FeatureTrendForecastRepository.Detail>();
-        when(repository.findSummary(SOURCE, "blueParity"))
+        when(repository.findSummary(SOURCE, kind.code()))
             .thenAnswer(call -> Optional.ofNullable(saved.get()).map(FeatureTrendForecastRepository.Detail::summary));
         when(repository.insertIfAbsent(any())).thenAnswer(call -> {
             saved.set(call.getArgument(0));
             return saved.get().summary();
         });
-        when(repository.findDetail(TARGET, "blueParity")).thenAnswer(call -> Optional.ofNullable(saved.get()));
+        when(repository.findDetail(TARGET, kind.code())).thenAnswer(call -> Optional.ofNullable(saved.get()));
         when(model.modelName()).thenReturn("vision-test");
 
         assertThrows(IllegalArgumentException.class,
-            () -> service.analyze(new Run("blueParity", input, List.of())));
+            () -> service.analyze(new Run(kind.code(), input, List.of())));
         verifyNoInteractions(model);
         try (var png = new ByteArrayOutputStream()) {
-            ImageIO.write(new BufferedImage(1200, 580, BufferedImage.TYPE_INT_RGB), "png", png);
-            var images = List.of(new ZoneTrendImage("oddEven-1", "data:image/png;base64," +
-                Base64.getEncoder().encodeToString(png.toByteArray())));
+            var images = new java.util.ArrayList<ZoneTrendImage>();
+            for (var sheet : FeatureTrendInputs.sheets(input)) {
+                png.reset();
+                ImageIO.write(new BufferedImage(1200, sheet.height(), BufferedImage.TYPE_INT_RGB), "png", png);
+                images.add(new ZoneTrendImage(sheet.code(), "data:image/png;base64," +
+                    Base64.getEncoder().encodeToString(png.toByteArray())));
+            }
             var inference = new FeatureTrendInference("走势观察", List.of(
-                new FeatureTrendInference.Candidate("偶", "局部摆动", "可能转向", List.of(SOURCE))), "反例");
-            when(model.analyzeFeature(FeatureTrendKind.BLUE_PARITY, input, images)).thenReturn(inference);
-            var command = new Run("blueParity", input, images);
+                new FeatureTrendInference.Candidate("-3", "局部摆动", "可能转向", List.of(SOURCE))), "反例");
+            when(model.analyzeFeature(kind, input, images)).thenReturn(inference);
+            var command = new Run(kind.code(), input, images);
 
             var summary = service.analyze(command);
             assertEquals(TARGET, summary.targetPeriod());
-            assertEquals(List.of("偶"), summary.values());
+            assertEquals(List.of("-3"), summary.values());
             assertEquals(summary, service.analyze(command));
-            verify(model).analyzeFeature(FeatureTrendKind.BLUE_PARITY, input, images);
-            var detail = service.findDetail(TARGET, "blueParity").orElseThrow();
+            verify(model).analyzeFeature(kind, input, images);
+            var detail = service.findDetail(TARGET, kind.code()).orElseThrow();
             assertEquals(inference, detail.evidence().inference());
             assertEquals(input, detail.evidence().input());
         }

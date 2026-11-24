@@ -9,8 +9,8 @@ import com.my.project.api.request.PredictionRecordRequest;
 import com.my.project.api.response.ApiResponse;
 import com.my.project.application.enums.PrizeLevelEnum;
 import com.my.project.application.predict.PredictCacheService;
-import com.my.project.application.predict.PredictHitRecordService;
-import com.my.project.application.predict.PredictRecordService;
+import com.my.project.application.predict.NumberSettlementService;
+import com.my.project.application.predict.NumberPredictionService;
 import com.my.project.application.predict.vo.PredictCacheVo;
 import com.my.project.application.predict.vo.PredictHitRecordVo;
 import com.my.project.application.predict.vo.PredictRecordVo;
@@ -33,9 +33,9 @@ import java.util.Map;
 @RequestMapping("/api/predictResult")
 public class PredictionController {
 
-    private final PredictRecordService predictRecordService;
+    private final NumberPredictionService predictRecordService;
 
-    private final PredictHitRecordService predictHitRecordService;
+    private final NumberSettlementService predictHitRecordService;
 
     private final PredictCacheService predictCacheService;
 

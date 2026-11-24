@@ -156,12 +156,23 @@
   border: 1px solid var(--color-border);
   border-radius: 16px;
   box-shadow: 0 16px 48px #26334526;
-  padding: 20px;
+  padding: 0 20px 20px;
 }
 .feature-detail-dialog::backdrop { background: #26334563; }
-.feature-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.feature-detail-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 20px 14px;
+  background: var(--color-card);
+  overflow-wrap: anywhere;
+}
 .feature-detail-header h2 { font-size: 21px; font-weight: 650; }
-.feature-detail-close { display: grid; place-items: center; padding: 6px; }
+.feature-detail-close { flex-shrink: 0; display: grid; place-items: center; padding: 6px; }
 .feature-detail-body { display: grid; gap: 15px; }
 .feature-detail-body section h3 { font-weight: 600; margin-bottom: 5px; }
 .feature-detail-candidate { border-radius: 10px; border: 1px solid var(--color-border); padding: 12px; background: var(--color-background); }
@@ -1823,6 +1834,11 @@ body {
     font-size: 11px;
     padding: 6px 2px;
   }
+}
+
+@media (max-width: 380px) {
+  .site-nav-links { gap: 2px; }
+  .site-nav-link { font-size: 10px; }
 }
 
 .zone-trend-inputs {

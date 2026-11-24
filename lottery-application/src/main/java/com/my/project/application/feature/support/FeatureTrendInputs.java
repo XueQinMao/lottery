@@ -6,6 +6,7 @@ import com.my.project.llm.bo.FeatureTrendInput;
 import com.my.project.llm.bo.FeatureTrendInput.Group;
 import com.my.project.llm.bo.FeatureTrendInput.Series;
 import com.my.project.llm.bo.FeatureTrendKind;
+import com.my.project.llm.bo.ColdHotAnalysisBo;
 
 import java.util.IntSummaryStatistics;
 import java.util.List;
@@ -21,18 +22,23 @@ public final class FeatureTrendInputs {
     private FeatureTrendInputs() { }
 
     public static FeatureTrendInput select(DrawTrendVo trends, FeatureStatsVo stats, FeatureTrendKind kind) {
+        return select(trends, stats, kind, null);
+    }
+
+    public static FeatureTrendInput select(DrawTrendVo trends, FeatureStatsVo stats, FeatureTrendKind kind,
+                                           ColdHotAnalysisBo temperature) {
         var groups = kind.blue() ? trends.blueFeatures() : trends.redFeatures();
-        var selected = kind.groups().stream().map(code -> groups.stream()
+        var selected = kind.inputGroups().stream().map(code -> groups.stream()
             .filter(group -> group.code().equals(code)).findFirst()
             .map(FeatureTrendInputs::fromDrawGroup).orElseGet(() -> fromFeatureStats(stats, code))).toList();
-        return new FeatureTrendInput(trends.periods().getLast(), trends.periods(), selected);
+        Integer referenceBlue = kind == FeatureTrendKind.BLUE_DELTA ? trends.draws().getLast().blue() : null;
+        return new FeatureTrendInput(trends.periods().getLast(), trends.periods(), selected, referenceBlue,
+            temperature == null ? null : FeatureTrendContexts.create(trends, temperature, kind));
     }
 
     public static boolean needsStats(FeatureTrendKind kind) {
-        return switch (kind) {
-            case RED_SUM, RED_PRIME, RED_ENDINGS -> true;
-            default -> false;
-        };
+        return kind.inputGroups().stream().anyMatch(code ->
+            List.of("sumDelta", "sumProperties", "primeRatio", "tailCounts").contains(code));
     }
 
     public static List<Sheet> sheets(FeatureTrendInput input) {
@@ -55,12 +61,20 @@ public final class FeatureTrendInputs {
     private static Group fromFeatureStats(FeatureStatsVo stats, String code) {
         return switch (code) {
             case "sumDelta" -> sumDelta(stats.getSumDeltaValues());
+            case "sumProperties" -> sumProperties(stats.getSumValues());
             case "primeRatio" -> primeRatio(stats.getPrimeCounts());
             case "tailCounts" -> new Group(code, "尾数分布", "红球除以10的余数。各尾数个数合计6。",
                 false, 0, 6, IntStream.range(0, 10).mapToObj(digit ->
                     new Series("tail" + digit, digit + "尾个数", stats.getTailCounts().get(digit))).toList());
             default -> throw new IllegalStateException("缺少走势图数据 " + code);
         };
+    }
+
+    private static Group sumProperties(List<Integer> values) {
+        return new Group("sumProperties", "和值关联属性", "和值奇偶标记1=奇、0=偶；和值个位为模10，和值路数为模3。",
+            false, 0, 9, List.of(new Series("sumParity", "和值奇偶", values.stream().map(value -> value % 2).toList()),
+                new Series("sumTail", "和值个位", values.stream().map(value -> value % 10).toList()),
+                new Series("sumRoad", "和值模3", values.stream().map(value -> value % 3).toList())));
     }
 
     private static Group sumDelta(List<Integer> values) {

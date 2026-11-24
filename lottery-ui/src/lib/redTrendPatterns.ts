@@ -31,6 +31,37 @@ function segmentKey(from: Point, to: Point) {
   return `${pointKey(from)}-${pointKey(to)}`;
 }
 
+function connectCompactShapes(hits: Set<number>[], connect: (from: Point, to: Point, kind: PatternKind) => void) {
+  const connectSide = (base: Point, neighbor: Point) => {
+    if (base.row < neighbor.row) connect(base, neighbor, "diagonal");
+    else connect(neighbor, base, "diagonal");
+  };
+
+  for (const [row, numbers] of hits.entries()) {
+    for (const number of numbers) {
+      if (!numbers.has(number + 2)) continue;
+      const left = { row, number };
+      const right = { row, number: number + 2 };
+      for (const gap of [-2, -1, 1, 2]) {
+        const apex = { row: row + gap, number: number + 1 };
+        if (!hits[apex.row]?.has(apex.number)) continue;
+        connect(left, right, "horizontal");
+        connectSide(left, apex);
+        connectSide(right, apex);
+      }
+      if (numbers.has(number + 1)) continue;
+      for (const gap of [-1, 1]) {
+        for (const endpoint of [left, right]) {
+          const neighbor = { row: row + gap, number: endpoint.number + (endpoint === left ? -1 : 1) };
+          if (!hits[neighbor.row]?.has(neighbor.number)) continue;
+          connect(left, right, "horizontal");
+          connectSide(endpoint, neighbor);
+        }
+      }
+    }
+  }
+}
+
 export function buildRedTrendPatterns(rows: NumberTrendRow[], rankedNumbers?: number[]) {
   const hits = rows.map((row) => new Set(row.reds));
   const last = hits.length - 1;
@@ -123,6 +154,9 @@ export function buildRedTrendPatterns(rows: NumberTrendRow[], rankedNumbers?: nu
       }
     }
   }
+
+  // 补画完整的局部图形，不将这些历史形状作为新的候选外推依据。
+  connectCompactShapes(hits, connect);
 
   const candidates: Candidate[] = [...projections].map(([number, evidence]) => ({
     number,

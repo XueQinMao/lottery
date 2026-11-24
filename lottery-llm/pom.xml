@@ -18,11 +18,15 @@
     </properties>
 
     <dependencies>
-        <!-- 百炼使用兼容协议；只引入模型库，避免新增自动配置影响推荐客户端。 -->
         <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-openai</artifactId>
-            <version>1.0.0</version>
+            <groupId>com.alibaba.cloud.ai</groupId>
+            <artifactId>spring-ai-alibaba-agent-framework</artifactId>
+            <version>1.1.2.4-security-fix</version>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.cloud.ai</groupId>
+            <artifactId>spring-ai-alibaba-dashscope</artifactId>
+            <version>1.1.2.4-security-fix</version>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
@@ -36,7 +40,10 @@
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-client-chat</artifactId>
-            <version>1.0.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-autoconfigure-model-chat-observation</artifactId>
         </dependency>
 
         <!-- 复用基础设施层实体（HistoryRecord 等） -->

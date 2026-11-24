@@ -1,7 +1,8 @@
 import type { FeatureStatsVo } from "@/types/feature-stats";
 import type { DrawTrend } from "@/types/draw-trend";
-import type { DrawReview } from "@/types/draw-review";
+import type { DrawReview, PeriodRecommendationDiagnostics } from "@/types/draw-review";
 import type { LotteryAnalysisResp } from "@/types/llm-analysis";
+import type { LlmCallLogDetail, LlmCallLogPage, LlmCallType } from "@/types/llm-call-log";
 import type {
   LotteryAdjustResp,
   LlmRecommendTask,
@@ -13,6 +14,26 @@ import type { ZoneTrendImage, ZoneTrendSnapshot } from "@/types/zone-trend-analy
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8866";
 
+async function fetchCallLog<T>(path: string, signal: AbortSignal, errorMessage: string): Promise<T> {
+  const response = await fetch(API_BASE + "/api/llm/call-logs" + path, { cache: "no-store", signal });
+  if (!response.ok) {
+    throw new Error(response.status === 404 ? "找不到请求的 LLM 调用记录" : errorMessage);
+  }
+  const result = await response.json() as ApiResult<T>;
+  if (result.code !== 200 || !result.data) throw new Error(result.message || errorMessage);
+  return result.data;
+}
+
+export function fetchLlmCallLogs(page: number, signal: AbortSignal, type?: LlmCallType): Promise<LlmCallLogPage> {
+  const params = new URLSearchParams({ page: String(page) });
+  if (type) params.set("type", type);
+  return fetchCallLog("?" + params, signal, "LLM 记录加载失败");
+}
+
+export function fetchLlmCallLogDetail(id: string, signal: AbortSignal): Promise<LlmCallLogDetail> {
+  return fetchCallLog("/" + encodeURIComponent(id), signal, "LLM 记录详情加载失败");
+}
+
 export async function fetchDrawReview(period?: string, signal?: AbortSignal): Promise<DrawReview | null> {
   const params = period ? "?" + new URLSearchParams({ period }) : "";
   const response = await fetch(`${API_BASE}/api/history/reviews${params}`, { cache: "no-store", signal });
@@ -21,6 +42,16 @@ export async function fetchDrawReview(period?: string, signal?: AbortSignal): Pr
   if (!response.ok || result.code !== 200 || !result.data) {
     throw new Error(result.message || "复盘加载失败");
   }
+  return result.data;
+}
+
+export async function fetchRecommendationDiagnostics(period: string, signal: AbortSignal): Promise<PeriodRecommendationDiagnostics> {
+  const params = new URLSearchParams({ period });
+  const response = await fetch(`${API_BASE}/api/history/reviews/recommendation-diagnostics?${params}`,
+    { cache: "no-store", signal });
+  if (!response.ok) throw new Error("推荐归因加载失败");
+  const result = await response.json() as ApiResult<PeriodRecommendationDiagnostics>;
+  if (result.code !== 200 || !result.data) throw new Error("推荐归因加载失败");
   return result.data;
 }
 

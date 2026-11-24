@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 public enum FeatureTrendKind {
     RED_ZONES("redZones", "三区比", false, "zones threeZone", "一区:二区:三区，合计6", Shape.TRIPLE),
@@ -25,7 +26,9 @@ public enum FeatureTrendKind {
     BLUE_PARITY("blueParity", "奇偶", true, "oddEven", "只填奇或偶", Shape.PARITY),
     BLUE_ROAD("blueRoad", "012路", true, "road", "只填0路、1路或2路", Shape.ROAD),
     BLUE_SIZE("blueSize", "大小", true, "size", "只填小或大，小为1–8，大为9–16", Shape.SIZE),
-    BLUE_INTERVAL("blueInterval", "四区间分布", true, "intervals", "只填1-4、5-8、9-12或13-16", Shape.INTERVAL);
+    BLUE_INTERVAL("blueInterval", "四区间分布", true, "intervals", "只填1-4、5-8、9-12或13-16", Shape.INTERVAL),
+    BLUE_DELTA("blueDelta", "两期差值", true, "blueDelta",
+        "每个候选填写-15至15的单个整数，新蓝球减上期蓝球。0表示重号，候选加上截止期蓝球后须在1至16", Shape.DELTA);
 
     private static final Pattern ROAD_VALUE = Pattern.compile("([0-2０-２])(?:\\s*路)?", Pattern.UNICODE_CHARACTER_CLASS);
 
@@ -51,6 +54,23 @@ public enum FeatureTrendKind {
     public List<String> groups() { return groups; }
     public String valueHint() { return valueHint; }
 
+    public List<String> inputGroups() {
+        String related = blue ? "coldHot oddEven road size intervals blueDelta" : switch (this) {
+            case RED_ZONES -> "coldHot zone1ColdHot zone2ColdHot zone3ColdHot size sum span extrema";
+            case RED_TEMPERATURE -> "zones threeZone";
+            case RED_PARITY -> "sum sumProperties tailCounts primeRatio";
+            case RED_ROAD -> "sum sumProperties headRoad tailRoad extrema";
+            case RED_SUM -> "oddEven road tailCounts size zones span extrema sumProperties";
+            case RED_SPAN -> "extrema extremaDelta zones size sum";
+            case RED_SIZE -> "zones threeZone zone2Size sum span extrema";
+            case RED_PRIME -> "oddEven zones size coldHot";
+            case RED_HEAD, RED_TAIL -> "extrema span zones road size";
+            case RED_ENDINGS -> "sum sumProperties oddEven zones size extrema";
+            default -> throw new IllegalStateException("缺少红球特征关联配置");
+        };
+        return Stream.concat(groups.stream(), Arrays.stream(related.split(" "))).distinct().toList();
+    }
+
     public static FeatureTrendKind fromCode(String code) {
         return Arrays.stream(values()).filter(kind -> kind.code.equals(code)).findFirst()
             .orElseThrow(() -> new IllegalArgumentException("无效的推演特征"));
@@ -61,7 +81,7 @@ public enum FeatureTrendKind {
             throw new IllegalArgumentException("候选值为空或过长");
         }
         String normalized = value.strip().replace('：', ':').replace('｜', '|')
-            .replace('–', '-').replace('—', '-').replace(" ", "");
+            .replace('–', '-').replace('—', '-').replace('−', '-').replace('＋', '+').replace('－', '-').replace(" ", "");
         boolean valid = switch (shape) {
             case PAIR -> total(counts(normalized, 2)) == 6;
             case TRIPLE -> total(counts(normalized, 3)) == 6;
@@ -74,12 +94,21 @@ public enum FeatureTrendKind {
             case INTERVAL -> Set.of("1-4", "5-8", "9-12", "13-16").contains(normalized);
             case ENDINGS -> validEndings(counts(normalized, 10));
             case TEMPERATURE -> validTemperature(normalized);
+            case DELTA -> normalized.matches("[+-]?[0-9]{1,2}") && Math.abs(Integer.parseInt(normalized)) <= 15;
         };
         if (!valid) {
-            String constraint = shape == Shape.ROAD ? "只接受单个路数（0路、1路或2路）" : "候选不符合取值范围或合计约束";
+            String constraint = switch (shape) {
+                case ROAD -> "只接受单个路数（0路、1路或2路）";
+                case DELTA -> "须为-15至15的单个整数";
+                default -> "候选不符合取值范围或合计约束";
+            };
             throw new IllegalArgumentException(label + constraint);
         }
-        return shape == Shape.ROAD ? Character.digit(normalized.charAt(0), 10) + "路" : normalized;
+        return switch (shape) {
+            case ROAD -> Character.digit(normalized.charAt(0), 10) + "路";
+            case DELTA -> Integer.toString(Integer.parseInt(normalized));
+            default -> normalized;
+        };
     }
 
     private static boolean validEndings(int[] values) {
@@ -114,5 +143,5 @@ public enum FeatureTrendKind {
         return number >= min && number <= max;
     }
 
-    private enum Shape { PAIR, TRIPLE, TEMPERATURE, SUM, SPAN, ROAD, BAND, PARITY, SIZE, INTERVAL, ENDINGS }
+    private enum Shape { PAIR, TRIPLE, TEMPERATURE, SUM, SPAN, ROAD, BAND, PARITY, SIZE, INTERVAL, ENDINGS, DELTA }
 }

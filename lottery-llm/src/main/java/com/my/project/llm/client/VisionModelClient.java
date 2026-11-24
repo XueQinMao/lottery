@@ -1,5 +1,7 @@
 package com.my.project.llm.client;
 
+import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
+import com.my.project.infrastructure.persistence.entity.LlmCallType;
 import com.my.project.llm.bo.ZoneTrendImage;
 import com.my.project.llm.config.ZoneTrendModelProperties;
 import lombok.extern.slf4j.Slf4j;
@@ -7,11 +9,9 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.metadata.EmptyUsage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.content.Media;
-import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.ai.retry.TransientAiException;
 import org.springframework.stereotype.Component;
@@ -43,64 +43,59 @@ public class VisionModelClient {
 
     public String modelName() { return properties.getModel(); }
 
-    public <T> T call(String feature, String endPeriod, List<ZoneTrendImage> images,
+    public <T> T call(LlmCallType callType, String feature, String endPeriod, List<ZoneTrendImage> images,
                           Function<ChatClientRequestSpec, ChatClientRequestSpec> configure, Function<String, T> parse) {
-        return call(feature, endPeriod, images, properties.getMaxTokens(), configure, parse);
+        return call(callType, feature, endPeriod, images, properties.getMaxTokens(), configure, parse);
     }
 
-    public <T> T call(String feature, String endPeriod, List<ZoneTrendImage> images, int maxOutputTokens,
+    public <T> T call(LlmCallType callType, String feature, String endPeriod, List<ZoneTrendImage> images, int maxOutputTokens,
             Function<ChatClientRequestSpec, ChatClientRequestSpec> configure, Function<String, T> parse) {
         Assert.state(properties.getApiKey() != null && !properties.getApiKey().isBlank(),
             "请配置 DASHSCOPE_API_KEY 或 LOTTERY_ZONE_TREND_API_KEY，并开通视觉模型");
-        var media = images.stream().map(image -> new Media(MimeTypeUtils.IMAGE_PNG, URI.create(image.dataUrl())))
+        var media = images.stream().map(VisionModelClient::toMedia)
             .toArray(Media[]::new);
-        String callId = UUID.randomUUID().toString();
-        long started = System.nanoTime();
+        var call = new VisionCall(feature, endPeriod, UUID.randomUUID().toString(), System.nanoTime());
         int tokenLimit = Math.min(maxOutputTokens, properties.getMaxTokens());
         log.info("llm.vision.start callId={} feature={} endPeriod={} model={} imageCount={} maxOutputTokens={}",
-            callId, feature, endPeriod, properties.getModel(), media.length, tokenLimit);
+            call.id(), feature, endPeriod, properties.getModel(), media.length, tokenLimit);
 
-        ChatResponse response;
-        try (var ignored = MDC.putCloseable("llmVisionCallId", callId)) {
+        var response = LlmCallLogCapture.withType(callType, () -> invokeModel(call, tokenLimit, media, configure));
+        return parseResponse(call, response, parse);
+    }
+
+    private ChatResponse invokeModel(VisionCall call, int tokenLimit, Media[] media,
+            Function<ChatClientRequestSpec, ChatClientRequestSpec> configure) {
+        try (var ignored = MDC.putCloseable("llmVisionCallId", call.id())) {
             var request = client.prompt();
             if (tokenLimit < properties.getMaxTokens()) {
-                request.options(OpenAiChatOptions.builder().maxTokens(tokenLimit).build());
+                request.options(DashScopeChatOptions.builder().maxToken(tokenLimit).build());
             }
-            response = configure.apply(request).user(user -> user.media(media)).call().chatResponse();
+            return configure.apply(request).user(user -> user.media(media)).call().chatResponse();
         } catch (RestClientException | TransientAiException | NonTransientAiException e) {
             log.warn("llm.vision.failed callId={} feature={} endPeriod={} model={} elapsedMs={} stage=provider exception={}",
-                callId, feature, endPeriod, properties.getModel(), elapsedMs(started), e.getClass().getSimpleName());
+                call.id(), call.feature(), call.endPeriod(), properties.getModel(), call.elapsedMs(),
+                e.getClass().getSimpleName());
             throw new IllegalStateException("视觉模型请求失败，请检查模型配置、额度和网络后重试", e);
         }
+    }
 
-        logUsage(callId, response, started);
+    private static <T> T parseResponse(VisionCall call, ChatResponse response, Function<String, T> parse) {
         try {
             T result = parse.apply(requireContent(response));
-            log.info("llm.vision.completed callId={} elapsedMs={}", callId, elapsedMs(started));
+            log.info("llm.vision.completed callId={} elapsedMs={}", call.id(), call.elapsedMs());
             return result;
         } catch (IllegalStateException e) {
-            log.warn("llm.vision.failed callId={} elapsedMs={} stage=incomplete_response", callId, elapsedMs(started));
+            log.warn("llm.vision.failed callId={} elapsedMs={} stage=incomplete_response", call.id(), call.elapsedMs());
             throw e;
         } catch (IllegalArgumentException e) {
             log.warn("llm.vision.failed callId={} feature={} endPeriod={} elapsedMs={} stage=output_validation reason={}",
-                callId, feature, endPeriod, elapsedMs(started), e.getMessage());
+                call.id(), call.feature(), call.endPeriod(), call.elapsedMs(), e.getMessage());
             throw new IllegalStateException("视觉模型结果未通过校验：" + e.getMessage(), e);
         }
     }
 
-    private static void logUsage(String callId, ChatResponse response, long started) {
-        var metadata = response == null ? null : response.getMetadata();
-        var usage = metadata == null || metadata.getUsage() instanceof EmptyUsage ? null : metadata.getUsage();
-        var result = firstGeneration(response);
-        var finishReason = result == null || result.getMetadata() == null ? null : result.getMetadata().getFinishReason();
-        String responseId = metadata == null ? null : metadata.getId();
-        log.info("llm.vision.response callId={} responseId={} finishReason={} elapsedMs={} inputTokens={} outputTokens={}",
-            callId, responseId, finishReason, elapsedMs(started),
-            usage == null ? null : usage.getPromptTokens(), usage == null ? null : usage.getCompletionTokens());
-    }
-
-    private static long elapsedMs(long started) {
-        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+    private static Media toMedia(ZoneTrendImage image) {
+        return new Media(MimeTypeUtils.IMAGE_PNG, URI.create(image.dataUrl()));
     }
 
     private static String requireContent(ChatResponse response) {
@@ -115,5 +110,11 @@ public class VisionModelClient {
 
     private static Generation firstGeneration(ChatResponse response) {
         return response == null || CollectionUtils.isEmpty(response.getResults()) ? null : response.getResult();
+    }
+
+    private record VisionCall(String feature, String endPeriod, String id, long startedNanos) {
+        long elapsedMs() {
+            return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+        }
     }
 }

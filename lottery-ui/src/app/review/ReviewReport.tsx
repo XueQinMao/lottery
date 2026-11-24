@@ -1,6 +1,9 @@
+import { useState } from "react";
 import type { DrawReview, FeatureReview, RecommendationReview, TicketResult } from "@/types/draw-review";
+import LogDetailDialog from "@/app/llm-call-logs/LogDetailDialog";
 import styles from "./review.module.css";
 import LearningProgress from "./LearningProgress";
+import RecommendationDiagnosticsPanel from "./RecommendationDiagnosticsPanel";
 
 const FEATURE_STATUS = {
   MAIN_HIT: ["主推命中", "main"],
@@ -106,11 +109,12 @@ function TicketLine({ result, winningBlue, prefix }: {
   );
 }
 
-function Recommendation({ report, winningBlue, open }: {
-  report: RecommendationReview; winningBlue: number; open: boolean;
+function Recommendation({ report, winningBlue, open, showCall }: {
+  report: RecommendationReview; winningBlue: number; open: boolean; showCall: (id: string) => void;
 }) {
   const created = new Date(report.generatedAt);
   const trend = report.redTrend;
+  const callLogId = report.llmCallLogId;
   return (
     <details className={styles.recommendation} open={open}>
       <summary>
@@ -121,6 +125,14 @@ function Recommendation({ report, winningBlue, open }: {
         </span>
       </summary>
       <div className={styles.tickets}>
+        {callLogId && (
+          <div className={styles.ticketLine}>
+            <span className={styles.muted}>LLM 会话{report.llmModel ? ` · ${report.llmModel}` : ""}</span>
+            <button className="ghost-btn" type="button" onClick={() => showCall(callLogId)}>
+              查看 LLM 调用记录
+            </button>
+          </div>
+        )}
         {trend && (
           <section className={styles.ticket} aria-label="走势图红球候选复盘">
             <h3>走势图红球候选</h3>
@@ -134,9 +146,18 @@ function Recommendation({ report, winningBlue, open }: {
         )}
         {report.tickets.map((ticket, index) => (
           <article className={styles.ticket} key={index}>
-            <h3>{TICKET_LABEL[ticket.kind]}{ticket.label ? ` · ${ticket.label}` : ""}</h3>
+            <h3>{ticket.kind === "FULL_MATCH" && (ticket.featureMatch?.misses ?? 0) > 0
+              ? "特征匹配号码" : TICKET_LABEL[ticket.kind]}{ticket.label ? ` · ${ticket.label}` : ""}</h3>
             {ticket.original && <TicketLine result={ticket.original} winningBlue={winningBlue} prefix="优化前" />}
             <TicketLine result={ticket.result} winningBlue={winningBlue} prefix={ticket.original ? "优化后" : undefined} />
+            {ticket.featureMatch && (
+              <div className={styles.ticketLine}>
+                <span className={styles.muted}>开奖前特征匹配</span>
+                <span className="hit-kpi main">主推 {ticket.featureMatch.mainHits}</span>
+                <span className="hit-kpi alt">备选 {ticket.featureMatch.alternateHits}</span>
+                <span className="hit-kpi miss">未命中 {ticket.featureMatch.misses}</span>
+              </div>
+            )}
             {trend && trend.candidates.length > 0 && ticket.kind === "RECOMMENDED" && (
               <TicketTrendHits result={ticket.result} candidates={trend.candidates} />
             )}
@@ -160,6 +181,7 @@ function TicketTrendHits({ result, candidates }: { result: TicketResult; candida
 
 export default function ReviewReport({ review }: { review: DrawReview }) {
   const { draw, features, featureSummary: counts, recommendations } = review;
+  const [selectedCallId, setSelectedCallId] = useState<string>();
   return (
     <>
       <section className={`filter-card ${styles.draw}`} aria-labelledby="review-draw">
@@ -169,7 +191,8 @@ export default function ReviewReport({ review }: { review: DrawReview }) {
         </div>
         <Balls reds={draw.reds} blues={[draw.blue]} />
       </section>
-      <LearningProgress review={review} />
+      <RecommendationDiagnosticsPanel key={draw.period} draw={draw} showCall={setSelectedCallId} />
+      <LearningProgress review={review} showCall={setSelectedCallId} />
       <section className={`filter-card ${styles.section}`} aria-labelledby="review-features">
         <div className={styles.sectionHeader}>
           <h2 id="review-features">特征预测复盘</h2>
@@ -189,9 +212,12 @@ export default function ReviewReport({ review }: { review: DrawReview }) {
         <h2 id="review-tickets">号码推荐复盘</h2>
         {recommendations.length === 0 && <p className={styles.muted}>本期没有可复盘的开奖前号码推荐。</p>}
         {recommendations.map((report, index) => (
-          <Recommendation key={report.fileName} report={report} winningBlue={draw.blue} open={index === 0} />
+          <Recommendation key={report.llmCallLogId ?? report.fileName ?? index}
+            report={report} winningBlue={draw.blue} open={index === 0} showCall={setSelectedCallId} />
         ))}
       </section>
+      {selectedCallId && <LogDetailDialog key={selectedCallId} id={selectedCallId}
+        onClose={() => setSelectedCallId(undefined)} />}
     </>
   );
 }

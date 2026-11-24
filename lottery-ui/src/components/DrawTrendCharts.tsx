@@ -6,6 +6,7 @@ import type { DrawTrend, DrawTrendGroup } from "@/types/draw-trend";
 
 const COLORS = ["#537EAC", "#A57B36", "#C85163", "#328575", "#8066A8", "#B45891"];
 const BAND_COLORS: Record<string, string> = { cold: COLORS[0], warm: COLORS[1], hot: COLORS[2] };
+const Y_AXIS_NAMES: Record<string, string> = { sum: "和值", span: "跨度", sumDelta: "增长差值", blueDelta: "差值" };
 const occurrenceLabel = (value: number) => value === 1 ? "出现" : value === 0 ? "未出现" : "";
 
 export default function DrawTrendCharts({ data, group, ball }: {
@@ -29,10 +30,10 @@ export default function DrawTrendCharts({ data, group, ball }: {
         {group.series.map((series, index) => (
           <FeatureLineChart key={`${ball}-${group.code}-${series.code}`}
             title={`${series.label}${group.occurrence ? ` · 出现 ${series.total} 期` : ""}`}
-            yName={group.occurrence ? "出现情况" : group.code === "sum" ? "和值" : group.code === "span" ? "跨度" : group.code === "sumDelta" ? "增长差值" : "个数"}
+            yName={group.occurrence ? "出现情况" : Y_AXIS_NAMES[group.code] ?? "个数"}
             periods={data.periods} values={series.values} avg={series.average}
             avgLabel={group.occurrence ? "出现率" : "均值"}
-            avgDisplay={series.sampleCount === 0 ? "暂无分类" : group.occurrence ? `${(series.average * 100).toFixed(1)}%` : series.average.toFixed(2)}
+            avgDisplay={series.sampleCount === 0 ? (isTemperature ? "暂无分类" : "暂无数据") : group.occurrence ? `${(series.average * 100).toFixed(1)}%` : series.average.toFixed(2)}
             lineColor={isTemperature ? BAND_COLORS[series.code] ?? COLORS[index % 3] : ball === "red" ? COLORS[2] : COLORS[0]}
             labels={group.detailLabels ?? labels} tooltipLabel={group.detailLabels ? "质:合" : "开奖号码"} yMin={group.min} yMax={group.max}
             yInterval={group.min >= 0 && group.max <= 6 ? 1 : undefined}

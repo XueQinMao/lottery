@@ -67,13 +67,43 @@ export default function FeatureTrendDetailDialog({ summary, onClose }: Props) {
       ) : detail ? (
         <div className="feature-detail-body">
           <p className="muted">{detail.evidence.input.periods.at(0)} — {summary.sourcePeriod} · {summary.model}</p>
+          {detail.evidence.input.context && (
+            <section>
+              <h3>关联分析资料</h3>
+              <p>目标走势：{detail.evidence.input.groups
+                .filter((group) => detail.evidence.input.context?.targetGroupCodes.includes(group.code))
+                .map((group) => group.label).join("、")}</p>
+              <p>关联走势：{detail.evidence.input.groups
+                .filter((group) => !detail.evidence.input.context?.targetGroupCodes.includes(group.code))
+                .map((group) => group.label).join("、")}</p>
+              <p className="muted">包含 {detail.evidence.input.context.draws.length} 期原始开奖；冷热号码池截至 {detail.evidence.input.context.temperatureBasisPeriod} 期。</p>
+              <details>
+                <summary>查看当前号码属性与冷热池</summary>
+                <table>
+                  <thead><tr><th>号码</th><th>{summary.blue ? "区间" : "三区"}</th><th>奇偶</th><th>012路</th><th>大小</th>
+                    {!summary.blue && <><th>质合</th><th>尾数</th></>}<th>冷温热</th></tr></thead>
+                  <tbody>{detail.evidence.input.context.numbers.map((number) => (
+                    <tr key={number.number}>
+                      <td>{String(number.number).padStart(2, "0")}</td><td>{summary.blue ? number.interval : number.zone}</td>
+                      <td>{number.parity}</td><td>{number.road}</td><td>{number.size}</td>
+                      {!summary.blue && <><td>{number.primeType}</td><td>{number.ending}</td></>}<td>{number.temperature}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </details>
+            </section>
+          )}
+          {detail.evidence.input.referenceBlue != null && (
+            <p className="muted">截止期蓝球 {String(detail.evidence.input.referenceBlue).padStart(2, "0")}</p>
+          )}
           <section>
             <h3>走势观察</h3>
             <p>{detail.evidence.inference.observation}</p>
           </section>
           {detail.evidence.inference.candidates.map((candidate) => (
             <section className="feature-detail-candidate" key={candidate.value}>
-              <h3>{candidate.value}</h3>
+              <h3>{detail.evidence.input.referenceBlue == null ? candidate.value :
+                `${Number(candidate.value) > 0 ? "+" : ""}${candidate.value} → 蓝球 ${String(detail.evidence.input.referenceBlue + Number(candidate.value)).padStart(2, "0")}`}</h3>
               <p>{candidate.reason}</p>
               <p className="muted">{candidate.caution}</p>
               <p className="muted">参考期号 {candidate.evidencePeriods.join("、")}</p>

@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -37,11 +38,12 @@ public class DrawReviewService {
     private final FeatureTrendForecastService forecasts;
     private final LotteryReportService reports;
     private final DrawLearningService learning;
+    private final RecommendationReviewSessions sessions;
 
     public Optional<DrawReview> find(String period) {
         if (period != null) {
             ForecastTargetPeriod.validate(period);
-            var archived = learning.archivedReview(period).map(this::restoreArchivedRedTrends);
+            var archived = learning.archivedReview(period).map(this::restoreArchivedRecommendations);
             if (archived.isPresent()) return archived;
         }
         List<HistoryRecord> records;
@@ -54,7 +56,7 @@ public class DrawReviewService {
 
         var record = records.getFirst();
         if (period == null) {
-            var archived = learning.archivedReview(record.getPeriod()).map(this::restoreArchivedRedTrends);
+            var archived = learning.archivedReview(record.getPeriod()).map(this::restoreArchivedRecommendations);
             if (archived.isPresent()) return archived;
         }
         var reds = IntStream.of(record.getNum1(), record.getNum2(), record.getNum3(), record.getNum4(),
@@ -64,19 +66,29 @@ public class DrawReviewService {
         var features = reviewFeatures(draw, records, cutoff);
         var recommendations = reports.findRecommendations(draw.period(), cutoff).stream()
             .flatMap(report -> RecommendationReview.evaluate(draw, report).stream()).toList();
-        return Optional.of(new DrawReview(draw, summarize(features), features, recommendations));
+        return Optional.of(new DrawReview(draw, summarize(features), features,
+            sessions.includeLinkedSessions(draw, recommendations)));
     }
 
-    private DrawReview restoreArchivedRedTrends(DrawReview review) {
+    private DrawReview restoreArchivedRecommendations(DrawReview review) {
         var draw = review.draw();
         var cutoff = DrawDeadline.at(draw.openDate());
         var recommendations = review.recommendations().stream().map(item -> {
-            if (item.redTrend() != null) return item;
             return reports.findRecommendation(item.fileName(), draw.period(), cutoff)
-                .map(report -> RecommendationReview.redTrend(draw, report))
-                .map(item::withRedTrend).orElse(item);
+                .flatMap(report -> RecommendationReview.evaluate(draw, report))
+                .map(item::withReportDetails).orElse(item);
         }).toList();
-        return new DrawReview(draw, review.featureSummary(), review.features(), recommendations, review.learning());
+        var features = review.features();
+        if (features.stream().noneMatch(feature -> FeatureTrendKind.BLUE_DELTA.code().equals(feature.code()))) {
+            var records = history.findRecordsEndingAt(draw.period(), 2);
+            var actual = RecommendationFeatureHits.actual(FeatureTrendKind.BLUE_DELTA, draw.reds(), draw.blue(),
+                null, null, previousBlue(records));
+            var withDelta = new ArrayList<>(features);
+            withDelta.add(evaluate(FeatureTrendKind.BLUE_DELTA, actual, null));
+            features = List.copyOf(withDelta);
+        }
+        return new DrawReview(draw, summarize(features), features,
+            sessions.includeLinkedSessions(draw, recommendations), review.learning());
     }
 
     private List<Feature> reviewFeatures(Draw draw, List<HistoryRecord> records, Instant cutoff) {
@@ -88,10 +100,15 @@ public class DrawReviewService {
             ? ColdHotAnalysisUtils.calculate(records.stream().skip(1).toList()) : null;
         var redPool = bands == null ? null : new TemperaturePool(bands.getRedColdBalls(), bands.getRedWarmBalls(), bands.getRedHotBalls());
         var bluePool = bands == null ? null : new TemperaturePool(bands.getBlueColdBalls(), bands.getBlueWarmBalls(), bands.getBlueHotBalls());
+        Integer previousBlue = previousBlue(records);
         return Arrays.stream(FeatureTrendKind.values()).map(kind -> {
-            var actual = RecommendationFeatureHits.actual(kind, draw.reds(), draw.blue(), redPool, bluePool);
+            var actual = RecommendationFeatureHits.actual(kind, draw.reds(), draw.blue(), redPool, bluePool, previousBlue);
             return evaluate(kind, actual, byFeature.get(kind.code()));
         }).toList();
+    }
+
+    private static Integer previousBlue(List<HistoryRecord> records) {
+        return records.size() >= 2 ? records.get(1).getSpecial() : null;
     }
 
     private static Feature evaluate(FeatureTrendKind kind, String actual, Summary forecast) {

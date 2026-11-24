@@ -6,6 +6,7 @@
   "GET /api/history/feature-stats",
   "GET /api/history/number-trends",
   "GET /api/history/reviews",
+  "GET /api/history/reviews/recommendation-diagnostics",
   "GET /api/llm/adjust/history/{fileName:.+}",
   "GET /api/llm/analyze/history/{fileName:.+}",
   "GET /api/llm/analyze/latest",

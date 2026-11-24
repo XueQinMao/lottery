@@ -1,10 +1,11 @@
 package com.my.project.application.selection.impl;
 
-import com.my.project.infrastructure.persistence.repository.PredictHitRecordRepository;
-import com.my.project.infrastructure.persistence.entity.PredictHitRecord;
+import com.my.project.infrastructure.persistence.repository.NumberRecordRepository;
+import com.my.project.infrastructure.persistence.entity.NumberRecord;
+import com.my.project.infrastructure.persistence.entity.NumberRecordKind;
 import com.my.project.python.bo.ModelPredictOutputBo;
 import com.my.project.application.predict.PredictCacheService;
-import com.my.project.application.predict.PredictRecordService;
+import com.my.project.application.predict.NumberPredictionService;
 import com.my.project.application.selection.SmartSelectService;
 import com.my.project.application.selection.model.WeightConfigBo;
 import com.my.project.application.support.WinningNumberAnalyzerUtils;
@@ -43,13 +44,13 @@ import java.util.concurrent.atomic.AtomicReference;
 public class SmartSelectServiceImpl implements SmartSelectService {
 
     @Resource
-    private PredictHitRecordRepository predictHitRecordRepository;
+    private NumberRecordRepository numberRecords;
 
     @Resource
     private WinningNumberAnalyzerUtils winningNumberAnalyzerUtils;
 
     @Resource
-    private PredictRecordService predictRecordService;
+    private NumberPredictionService predictRecordService;
 
     @Resource
     private PredictCacheService predictCacheService;
@@ -168,9 +169,9 @@ public class SmartSelectServiceImpl implements SmartSelectService {
     }
 
     private WeightConfigBo generateConfig(int level) {
-        List<PredictHitRecord> winningNumbers =
-            predictHitRecordRepository.lambdaQuery().le(PredictHitRecord::getLevel, level)
-                .orderByDesc(PredictHitRecord::getOpenDate).last(" limit " + HIT_SAMPLE_LIMIT).list();
+        List<NumberRecord> winningNumbers =
+            numberRecords.lambdaQuery().eq(NumberRecord::getRecordKind, NumberRecordKind.PYTHON_HIT).gt(NumberRecord::getLevel, 0).le(NumberRecord::getLevel, level)
+                .orderByDesc(NumberRecord::getOpenDate).last(" limit " + HIT_SAMPLE_LIMIT).list();
         return winningNumberAnalyzerUtils.buildWeightConfig(
             winningNumbers == null ? Collections.emptyList() : winningNumbers);
     }

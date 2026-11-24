@@ -4,8 +4,8 @@ import lombok.RequiredArgsConstructor;
 
 import com.my.project.infrastructure.persistence.entity.HistoryRecord;
 import com.my.project.application.history.HistoryRecordService;
-import com.my.project.application.predict.PredictHitRecordService;
-import com.my.project.application.predict.PredictRecordService;
+import com.my.project.application.predict.NumberSettlementService;
+import com.my.project.application.predict.NumberPredictionService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -26,10 +26,10 @@ public class DiagnosticsController {
         return "success";
     }
 
-    private final PredictRecordService predictRecordService;
+    private final NumberPredictionService predictRecordService;
 
     private final HistoryRecordService historyRecordService;
-    private final PredictHitRecordService predictHitRecordService;
+    private final NumberSettlementService predictHitRecordService;
 
 
 

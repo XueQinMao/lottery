@@ -3,14 +3,9 @@ package com.my.project.application.predict.cache;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.RemovalCause;
-import com.my.project.infrastructure.persistence.entity.PredictRecord;
-import com.my.project.python.bo.ModelPredictOutputBo;
-import com.my.project.application.support.compress.KryoSerializerUtils;
-import com.my.project.application.support.compress.Lz4Utils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -22,7 +17,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
 
 /**
  * PredictionCandidateCache
@@ -128,28 +122,6 @@ public class PredictionCandidateCache {
         return result;
     }
 
-    /**
-     * 从缓存中获取压缩数据并解压
-     */
-    public PredictRecord getAndDeserialize(String key) {
-        byte[] compressed = get(key);
-        if (compressed == null) return null;
-        try {
-            String[] split = key.split(Pattern.quote("|"));
-            PredictRecord result = new PredictRecord();
-            result.setOpenDate(LocalDate.parse(split[0]));
-            result.setRedBalls(split[1]);
-            result.setBlueBall(Integer.valueOf(split[2]));
-            byte[] serialized = Lz4Utils.decompressWithLength(compressed);
-            ModelPredictOutputBo deserialize = KryoSerializerUtils.deserialize(serialized, ModelPredictOutputBo.class);
-            result.setTotalScore(deserialize.getProbability());
-            result.setExplanation(deserialize.getReason());
-            return result;
-        } catch (Exception e) {
-            log.error("Deserialize failed for key: {}", key, e);
-            return null;
-        }
-    }
     /**
      * 清除所有的key
      */

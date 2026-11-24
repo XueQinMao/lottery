@@ -1,6 +1,6 @@
 package com.my.project.application.support;
 
-import com.my.project.infrastructure.persistence.entity.PredictHitRecord;
+import com.my.project.infrastructure.persistence.entity.NumberRecord;
 import com.my.project.application.selection.model.WeightConfigBo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -30,7 +30,7 @@ public class WinningNumberAnalyzerUtils {
     /**
      * 根据命中记录构建运行时配置（P5/P95 + 默认分层比例）。
      */
-    public WeightConfigBo buildWeightConfig(List<PredictHitRecord> winningNumbers) {
+    public WeightConfigBo buildWeightConfig(List<NumberRecord> winningNumbers) {
         WeightConfigBo config = new WeightConfigBo();
         if (winningNumbers == null || winningNumbers.isEmpty()) {
             log.warn("没有中奖号码数据，返回默认配置（无概率过滤区间）");
@@ -38,7 +38,7 @@ public class WinningNumberAnalyzerUtils {
         }
 
         List<Double> scores = winningNumbers.stream()
-            .map(PredictHitRecord::getTotalScore)
+            .map(NumberRecord::getTotalScore)
             .filter(Objects::nonNull)
             .map(BigDecimal::doubleValue)
             .sorted()

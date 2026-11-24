@@ -5,6 +5,8 @@ import com.alibaba.fastjson2.TypeReference;
 import com.my.project.application.feature.dto.FeatureTrendForecast.Summary;
 import com.my.project.application.history.HistoryRecordService;
 import com.my.project.application.learning.LearningPolicy.Track;
+import com.my.project.application.learning.LearningReport.BlueCoverage;
+import com.my.project.application.learning.LearningReport.BlueCoverageProgress;
 import com.my.project.application.learning.LearningReport.Experiment;
 import com.my.project.application.learning.LearningReport.Outcome;
 import com.my.project.application.review.DrawReview;
@@ -21,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.ThreadLocalRandom;
@@ -72,18 +75,45 @@ public class DrawLearningService {
         return results.formal();
     }
 
+    @Transactional
+    public void publishBlueCoverage(String source, HybridRecommendationInput input, LotteryAdjustRespBo original,
+                                    Long callLogId) {
+        repository.lockState();
+        String period = input.targetPeriod();
+        if (!canPublish(source, period, Instant.now())
+                || repository.findPrediction(period, BlueCoverageTrial.SCOPE).isPresent()) {
+            return;
+        }
+        var challenger = BlueCoverageTrial.propose(input, original);
+        var snapshot = new LearningPrediction.BlueCoverage(Instant.now(), Objects.toString(callLogId, null),
+            original, challenger);
+        if (canPublish(source, period, snapshot.publishedAt())) {
+            repository.savePrediction(period, BlueCoverageTrial.SCOPE, JSON.toJSONString(snapshot));
+        }
+    }
+
     public Optional<List<String>> formalFeature(String period, String code) {
         return repository.findPrediction(period, code).map(DrawLearningService::readFeature)
             .map(LearningPrediction.Feature::formalValues);
     }
 
     public Map<String, List<String>> formalFeatures(String period) {
-        return repository.findPredictions(period).stream().filter(row -> !LearningPolicy.NUMBERS.equals(row.scope()))
+        return repository.findPredictions(period).stream()
+            .filter(row -> !LearningPolicy.NUMBERS.equals(row.scope()) && !BlueCoverageTrial.SCOPE.equals(row.scope()))
             .collect(Collectors.toMap(DrawLearningRepository.Prediction::scope, row -> readFeature(row.payload()).formalValues()));
     }
 
     public Optional<DrawReview> archivedReview(String period) {
-        return repository.findReview(period).map(json -> JSON.parseObject(json, DrawReview.class));
+        return repository.findReview(period).map(json -> {
+            var review = JSON.parseObject(json, DrawReview.class);
+            var totals = repository.countBlueCoverage(period);
+            if (review.learning() == null || totals == null) {
+                return review;
+            }
+            var progress = new BlueCoverageProgress(totals.pairedPeriods(), totals.formalHitPeriods(),
+                totals.trialHitPeriods());
+            return review.withLearning(review.learning().withBlueCoverageProgress(progress));
+        });
     }
 
     public List<String> pendingPeriods() {
@@ -99,10 +129,14 @@ public class DrawLearningService {
 
         var features = review.features().stream().collect(Collectors.toMap(DrawReview.Feature::code, feature -> feature));
         var evaluations = new TreeMap<String, Experiment>();
+        BlueCoverage blueCoverage = null;
         for (var prediction : repository.findPredictions(period)) {
             var scope = prediction.scope();
             if (LearningPolicy.NUMBERS.equals(scope)) {
                 settleNumbers(review.draw(), readNumbers(prediction.payload()), tracks, evaluations);
+            } else if (BlueCoverageTrial.SCOPE.equals(scope)) {
+                blueCoverage = settleBlueCoverage(review.draw(), JSON.parseObject(prediction.payload(),
+                    LearningPrediction.BlueCoverage.class));
             } else {
                 settleFeature(review.draw(), features.get(scope), readFeature(prediction.payload()), tracks, evaluations);
             }
@@ -118,9 +152,22 @@ public class DrawLearningService {
                     evaluation == null ? null : evaluation.outcome(), evaluations);
             }
         });
-        var report = new LearningReport(LearningPolicy.WINDOW, List.copyOf(evaluations.values()));
+        var report = new LearningReport(LearningPolicy.WINDOW, List.copyOf(evaluations.values()), blueCoverage, null);
         repository.saveState(JSON.toJSONString(tracks));
         repository.saveReview(period, JSON.toJSONString(review.withLearning(report)));
+    }
+
+    private static BlueCoverage settleBlueCoverage(DrawReview.Draw draw, LearningPrediction.BlueCoverage snapshot) {
+        if (!snapshot.publishedAt().isBefore(DrawDeadline.at(draw.openDate()))) {
+            return null;
+        }
+        var formal = NumberLearning.score(draw, snapshot.formal());
+        var trial = NumberLearning.score(draw, snapshot.trial());
+        if (formal.bets() != trial.bets()) {
+            return null;
+        }
+        return new BlueCoverage(snapshot.callLogId(), BlueCoverageTrial.blues(snapshot.formal()).size(),
+            BlueCoverageTrial.blues(snapshot.trial()).size(), formal, trial);
     }
 
     private static void settleFeature(DrawReview.Draw draw, DrawReview.Feature feature, LearningPrediction.Feature snapshot,

@@ -1,0 +1,16 @@
+.page { max-width: 1000px; margin-inline: auto; }
+.heading h1 { font-size: 22px; margin: 0 0 8px; }
+.heading p, .period { color: var(--text-secondary, #65758a); }
+.form { display: flex; flex-direction: column; gap: 12px; }
+.form input, .form textarea { padding: 10px 12px; border: 1px solid #d5dce6; border-radius: 8px; font: inherit; background: white; color: #263345; }
+.form input { max-width: 280px; }
+.form textarea { resize: vertical; }
+.actions, .evidence, .examples { display: flex; gap: 10px; flex-wrap: wrap; }
+.examples button { text-align: left; }
+.results { display: grid; gap: 16px; }
+.answer h2 { font-size: 16px; line-height: 1.6; margin: 0; }
+.answer p { line-height: 1.9; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.evidence a { color: #436b9d; font-size: 13px; }
+.answer details { margin-top: 18px; color: #65758a; font-size: 13px; }
+.answer ol { padding-left: 20px; line-height: 2; }

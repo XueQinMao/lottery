@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.my.project.llm.bo.FeatureTrendInference;
+import com.my.project.llm.bo.FeatureTrendInput;
 import com.my.project.llm.bo.FeatureTrendKind;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -18,6 +19,23 @@ public final class FeatureTrendInferenceParser {
         .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     private FeatureTrendInferenceParser() { }
+
+    public static FeatureTrendInference parse(String content, FeatureTrendKind kind, FeatureTrendInput input) {
+        var result = parse(content, kind, input.periods());
+        if (kind == FeatureTrendKind.BLUE_DELTA) {
+            Integer reference = input.referenceBlue();
+            if (reference == null || reference < 1 || reference > 16) {
+                throw new IllegalArgumentException("缺少有效的截止期蓝球号码");
+            }
+            for (var candidate : result.candidates()) {
+                int next = reference + Integer.parseInt(candidate.value());
+                if (next < 1 || next > 16) {
+                    throw new IllegalArgumentException("蓝球差值 " + candidate.value() + " 换算后的号码须在1至16");
+                }
+            }
+        }
+        return result;
+    }
 
     public static FeatureTrendInference parse(String content, FeatureTrendKind kind, List<String> periods) {
         String json = content.strip();

@@ -24,4 +24,19 @@ public interface DrawLearningReviewMapper extends BaseMapper<DrawLearningReview>
         ORDER BY h.period
         """)
     List<String> findPendingPeriods(@Param("initialWindow") int initialWindow);
+
+    @Select("""
+        SELECT COUNT(*) AS pairedPeriods,
+               COALESCE(SUM(CASE WHEN JSON_VALUE(payload, '$.learning.blueCoverage.formal.blueHitBets') > 0
+                                 THEN 1 ELSE 0 END), 0) AS formalHitPeriods,
+               COALESCE(SUM(CASE WHEN JSON_VALUE(payload, '$.learning.blueCoverage.trial.blueHitBets') > 0
+                                 THEN 1 ELSE 0 END), 0) AS trialHitPeriods
+        FROM t_draw_learning_review
+        WHERE period <= #{through}
+          AND JSON_EXTRACT(payload, '$.learning.blueCoverage') IS NOT NULL
+          AND JSON_VALUE(payload, '$.learning.blueCoverage.trial.bets') IS NOT NULL
+        """)
+    BlueCoverageTotals countBlueCoverage(@Param("through") String through);
+
+    record BlueCoverageTotals(long pairedPeriods, long formalHitPeriods, long trialHitPeriods) { }
 }

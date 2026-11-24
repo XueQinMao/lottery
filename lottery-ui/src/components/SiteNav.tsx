@@ -6,6 +6,8 @@ import {
   Brain,
   ChartLine,
   ClipboardText,
+  ChatCircleDots,
+  ListMagnifyingGlass,
   GridFour,
   SidebarSimple,
   Sparkle,
@@ -39,10 +41,23 @@ const NAV_ITEMS = [
     Icon: Sparkle,
   },
   {
+    href: "/llm-call-logs",
+    label: "LLM记录",
+    match: (p: string) => p.startsWith("/llm-call-logs"),
+    Icon: ListMagnifyingGlass,
+  },
+  {
     href: "/review",
     label: "复盘",
     match: (p: string) => p.startsWith("/review"),
     Icon: ClipboardText,
+  },
+  {
+    href: "/agent",
+    label: "复盘助手",
+    mobileLabel: "助手",
+    match: (p: string) => p.startsWith("/agent"),
+    Icon: ChatCircleDots,
   },
 ];
 

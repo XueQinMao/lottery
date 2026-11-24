@@ -1,5 +1,6 @@
 package com.my.project.llm.service;
 
+import com.my.project.infrastructure.persistence.entity.LlmCallType;
 import com.alibaba.fastjson2.JSON;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -62,7 +63,7 @@ public class NumberTrendModelService {
             .filter(candidate -> !redStreaks.contains(candidate.number())).toList();
         var zoneHistory = draws.stream().map(NumberTrendModelService::zoneDraw).toList();
         var review = new ReviewInput(draws, zoneHistory, redStreaks, eligibleRedCandidates, BlueTrendComparison.compare(draws));
-        return client.call("numberTrend", draws.getLast().period(), images, MAX_OUTPUT_TOKENS,
+        return client.call(LlmCallType.FEATURE_ANALYSIS, "numberTrend", draws.getLast().period(), images, MAX_OUTPUT_TOKENS,
             request -> request.system(SYSTEM)
                 .user(user -> user.text("以下是逐期开奖、分区走势和蓝球历史对照。\n{review}")
                     .param("review", JSON.toJSONString(review))),

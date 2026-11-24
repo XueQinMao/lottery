@@ -40,5 +40,25 @@ export function mergeFeatureStats(trends: DrawTrend, stats: FeatureStatsVo): Dra
       series: Array.from({ length: 10 }, (_, tail) => series(`tail${tail}`, `${tail}尾个数`, align(stats.tailCounts[tail] ?? []))),
     },
   ];
-  return { ...trends, redFeatures: [...trends.redFeatures, ...additional] };
+  const blueDeltaLabel = "蓝球两期差值";
+  const blueDeltaValues = trends.draws.map((draw, index) => {
+    const previousDraw = trends.draws[index - 1];
+    return previousDraw ? draw.blue - previousDraw.blue : null;
+  });
+  const blueDelta: DrawTrendGroup = {
+    code: "blueDelta",
+    label: blueDeltaLabel,
+    description: "本期蓝球号码减去上一期蓝球号码。所选区间首期留空，均值按其余期次计算。",
+    occurrence: false,
+    min: -15,
+    max: 15,
+    series: [series("blueDelta", blueDeltaLabel, blueDeltaValues)],
+  };
+  return {
+    ...trends,
+    redFeatures: [...trends.redFeatures, ...additional],
+    blueFeatures: trends.blueFeatures.some((group) => group.code === blueDelta.code)
+      ? trends.blueFeatures
+      : [...trends.blueFeatures, blueDelta],
+  };
 }

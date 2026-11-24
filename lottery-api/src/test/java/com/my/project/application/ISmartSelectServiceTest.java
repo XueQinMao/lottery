@@ -9,8 +9,8 @@ import com.my.project.infrastructure.persistence.repository.HistoryRecordReposit
 import com.my.project.application.enums.FeatureDimension;
 import com.my.project.application.feature.impl.LotteryFeatureAnalysisServiceImpl;
 import com.my.project.application.selection.impl.SmartSelectServiceImpl;
-import com.my.project.application.predict.PredictHitRecordService;
-import com.my.project.application.predict.PredictRecordService;
+import com.my.project.application.predict.NumberSettlementService;
+import com.my.project.application.predict.NumberPredictionService;
 import com.my.project.application.support.FeatureForecastHitUtils;
 import com.my.project.application.support.OmissionUtils;
 import com.my.project.application.support.analyse.ColdHotAnalysisUtils;
@@ -42,10 +42,10 @@ public class ISmartSelectServiceTest {
     private SmartSelectServiceImpl smartSelectService;
 
     @Resource
-    private PredictRecordService predictRecordService;
+    private NumberPredictionService predictRecordService;
 
     @Resource
-    private PredictHitRecordService predictHitRecordService;
+    private NumberSettlementService predictHitRecordService;
 
     @Resource
     private LotteryFeatureAnalysisServiceImpl lotteryFeatureAnalysisService;

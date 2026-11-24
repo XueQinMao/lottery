@@ -3,6 +3,14 @@ logging:
 server:
     port: 8866
 spring:
+  sql:
+    init:
+      mode: always
+      schema-locations:
+        - classpath:db/llm-call-log.sql
+        - classpath:db/number-record.sql
+        - classpath:db/llm-call-log-type.sql
+        - classpath:db/agent-checkpoint.sql
   application:
     name: lottery
   datasource:
@@ -16,6 +24,11 @@ mybatis-plus:
     map-underscore-to-camel-case: true
   mapper-locations: classpath*:mapper/**/*.xml
 lottery:
+  agent:
+    enabled: ${LOTTERY_AGENT_ENABLED:false}
+    api-key: ${LOTTERY_AGENT_API_KEY:${lottery.llm.analysis.api-key:}}
+    base-url: ${LOTTERY_AGENT_BASE_URL:https://dashscope.aliyuncs.com}
+    model: ${LOTTERY_AGENT_MODEL:qwen-plus}
   llm:
     zone-trend:
       # 三区个数+三区比多模态试点，独立于原来的纯文本全特征分析-视觉模型。
@@ -31,7 +44,7 @@ lottery:
       # 百炼中国内地（北京），密钥需要与接入地域匹配。
       api-key: ${DASHSCOPE_API_KEY:""}
       # 不包含 /v1，客户端补齐 /v1/chat/completions。
-      base-url: ${DASHSCOPE_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode}
+      base-url: ${DASHSCOPE_BASE_URL:https://dashscope.aliyuncs.com}
       model: ${LOTTERY_ANALYSIS_MODEL:qwen4-max}
       temperature: 0.8
       max-tokens: 2048

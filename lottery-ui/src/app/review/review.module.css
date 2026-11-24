@@ -33,6 +33,13 @@
   gap: 6px;
 }
 
+.toolbarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .section {
   gap: 14px;
 }
@@ -128,6 +135,15 @@
   gap: 4px;
 }
 
+.ticketNumbers .ballGroup + .ballGroup::before {
+  content: "+";
+  margin-right: 4px;
+  color: var(--color-foreground);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .ballGroup .hitBall {
   margin: 0;
   background: var(--color-ball-red);
@@ -146,4 +162,218 @@
 
 .prizes {
   flex-basis: 100%;
+}
+
+.attributionBody {
+  padding: 0 12px 12px;
+}
+
+.attributionFacts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px;
+  margin-block: 10px 14px;
+  font-size: 13px;
+}
+
+.attributionFacts dt {
+  color: var(--color-muted-foreground);
+}
+
+.attributionFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.attributionTable {
+  min-width: 640px;
+}
+
+.lossTrace {
+  --loss-accent: #9a6521;
+  display: grid;
+  gap: 18px;
+  margin-top: 14px;
+  padding: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card);
+}
+
+.lossHeader, .lossTitle, .lossItemHeading, .lossColumnTitle, .lossReason, .lossFootnote, .lossEmpty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lossHeader, .lossColumnTitle { justify-content: space-between; }
+.lossTitle { gap: 12px; }
+.lossTitleIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  color: var(--color-primary);
+  background: var(--color-muted);
+  border-radius: 10px;
+}
+.lossTitle h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.lossTitle p, .lossMetrics p, .lossFlow p { margin: 4px 0 0; color: var(--color-muted-foreground); font-size: 12px; line-height: 1.6; }
+.lossScope { white-space: nowrap; color: var(--color-muted-foreground); font-size: 11px; }
+.lossMetrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-muted); }
+.lossMetrics > div { min-width: 0; padding: 16px 18px; }
+.lossMetrics > div + div { border-left: 1px solid var(--color-border); }
+.lossMetrics > div > span, .lossFlow > div > span { font-size: 12px; color: var(--color-muted-foreground); }
+.lossMetrics strong { display: block; margin-top: 7px; font-size: 25px; font-weight: 600; letter-spacing: -0.6px; font-variant-numeric: tabular-nums; }
+.lossMetrics small, .lossFlow small { margin-left: 7px; font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--color-muted-foreground); }
+.lossNegative { color: var(--loss-accent); }
+.lossPositive { color: var(--color-success); }
+.lossFlow { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) 20px minmax(0, 1fr); align-items: center; gap: 14px; padding: 0 4px; }
+.lossFlow > div { min-width: 0; }
+.lossFlow strong { display: block; margin-top: 7px; font-size: 23px; font-weight: 550; font-variant-numeric: tabular-nums; }
+.lossFlow p { min-height: 20px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.lossFlowArrow { color: var(--color-muted-foreground); opacity: 0.65; }
+.lossFlowNote { margin: -5px 0 0; padding: 10px 12px; border-radius: 6px; background: var(--color-muted); color: var(--color-muted-foreground); font-size: 12px; line-height: 1.7; }
+.lossColumns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 18px; }
+.lossColumn { display: grid; gap: 10px; min-width: 0; }
+.lossColumnTitle { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
+.lossColumnTitle > span { color: var(--color-muted-foreground); font-size: 11px; font-weight: 400; }
+.lossItem { min-width: 0; padding: 15px; border: 1px solid var(--color-border); border-radius: 9px; }
+.lossItemHeading { align-items: flex-start; }
+.lossBall { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--color-ball-red) 9%, var(--color-card)); color: var(--color-ball-red); font: 600 15px/1 var(--font-mono), monospace; }
+.lossBlueBall { background: color-mix(in srgb, var(--color-ball-blue) 9%, var(--color-card)); color: var(--color-ball-blue); }
+.lossValue { max-width: 45%; padding: 5px 8px; border-radius: 6px; background: var(--color-muted); color: var(--color-foreground); overflow-wrap: anywhere; font: 550 14px/1.6 var(--font-mono), monospace; }
+.lossItemTitle { flex: 1; min-width: 0; }
+.lossItemTitle h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.lossItemTitle > span { display: block; margin-top: 4px; color: var(--color-muted-foreground); font-size: 11px; line-height: 1.5; }
+.lossStatus { flex-shrink: 0; margin-top: 1px; padding: 3px 6px; color: var(--loss-accent); background: color-mix(in srgb, var(--loss-accent) 9%, var(--color-card)); border-radius: 4px; font-size: 10px; }
+.lossEvidence { display: grid; gap: 6px; margin: 13px 0; padding-left: 15px; list-style: disc; color: var(--color-foreground); font-size: 12px; line-height: 1.75; overflow-wrap: anywhere; }
+.lossEvidence li::marker { color: var(--color-muted-foreground); }
+.lossReason { align-items: flex-start; gap: 7px; margin: 0; padding: 10px 11px; border-radius: 6px; background: var(--color-muted); color: var(--color-muted-foreground); font-size: 12px; line-height: 1.7; }
+.lossReason svg, .lossFootnote svg, .lossEmpty svg { flex-shrink: 0; margin-top: 3px; }
+.lossReason strong { display: block; margin-bottom: 2px; color: var(--color-foreground); font-size: 11px; font-weight: 600; }
+.lossConflictDetails { margin-top: 10px; font-size: 12px; line-height: 1.75; }
+.lossConflictDetails summary { padding: 2px 0; color: var(--color-primary); cursor: pointer; }
+.lossConflictDetails ul { display: grid; gap: 6px; padding: 8px 0 0 15px; list-style: disc; overflow-wrap: anywhere; color: var(--color-muted-foreground); }
+.lossFootnote { align-items: flex-start; gap: 6px; margin: 0; padding-top: 12px; border-top: 1px solid var(--color-border); color: var(--color-muted-foreground); font-size: 11px; line-height: 1.7; }
+.lossEmpty { align-items: flex-start; margin: 0; padding: 14px; border-radius: 8px; background: var(--color-muted); color: var(--color-muted-foreground); font-size: 12px; line-height: 1.7; }
+.lossEmpty svg { color: var(--color-success); }
+.lossUnavailable { display: flex; align-items: flex-start; gap: 7px; margin: 0; padding: 12px; border: 1px dashed var(--color-border); border-radius: 8px; color: var(--color-muted-foreground); font-size: 12px; line-height: 1.7; }
+.lossUnavailable svg { flex-shrink: 0; margin-top: 3px; }
+.attributionDetails { margin-top: 12px; border-top: 1px solid var(--color-border); }
+.attributionDetails > summary { padding: 12px 0; color: var(--color-muted-foreground); font-size: 12px; }
+.attributionDetails > summary:focus-visible, .lossConflictDetails summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; border-radius: 3px; }
+.attributionDetails > section { padding-bottom: 10px; }
+
+@media (max-width: 800px) {
+  .lossColumns { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .lossTrace { padding: 16px; }
+}
+
+@media (max-width: 540px) {
+  .lossTrace { padding: 12px; gap: 15px; }
+  .lossScope { display: none; }
+  .lossTitle { align-items: flex-start; gap: 9px; }
+  .lossTitleIcon { flex-basis: 32px; height: 32px; border-radius: 8px; }
+  .lossTitle p { font-size: 11px; }
+  .lossMetrics { grid-template-columns: minmax(0, 1fr); }
+  .lossMetrics > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 10px; padding: 11px 13px; }
+  .lossMetrics > div + div { border-left: 0; border-top: 1px solid var(--color-border); }
+  .lossMetrics > div > span { font-size: 12px; }
+  .lossMetrics strong { font-size: 20px; }
+  .lossMetrics > div > strong { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+  .lossMetrics small { display: inline-block; margin-left: 4px; font-size: 10px; }
+  .lossMetrics p { font-size: 11px; margin: 0; }
+  .lossFlow { gap: 7px; grid-template-columns: minmax(0, 1fr); padding: 0 3px; }
+  .lossFlow > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 10px; }
+  .lossFlow > div > span { font-size: 12px; }
+  .lossFlow strong { grid-column: 2; grid-row: 1 / 3; margin: 0; font-size: 21px; }
+  .lossFlow p { margin: 0; font-size: 12px; }
+  .lossFlowArrow { width: 14px; margin-left: 8px; transform: rotate(90deg); }
+  .lossItem { padding: 12px; }
+}
+
+.conflictTable {
+  table-layout: fixed;
+}
+
+.conflictTable th:last-child {
+  width: 118px;
+}
+
+.conflictTable td {
+  overflow-wrap: anywhere;
+}
+
+.conflictToggle {
+  gap: 5px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.conflictToggle:hover, .conflictToggle[aria-expanded="true"] {
+  filter: brightness(0.94);
+}
+
+.conflictToggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.conflictCaret {
+  flex-shrink: 0;
+}
+
+.conflictToggle[aria-expanded="true"] .conflictCaret {
+  transform: rotate(180deg);
+}
+
+.conflictExpandedRow, .conflictDetailCell {
+  background: var(--color-muted);
+}
+
+.conflictDetails {
+  display: grid;
+  gap: 10px;
+  padding-block: 4px;
+}
+
+.conflictItem {
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-card);
+  line-height: 1.6;
+}
+
+.conflictHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-weight: 600;
+}
+
+.conflictItem p {
+  margin: 8px 0 0;
+}
+
+@media (max-width: 480px) {
+  .conflictTable th, .conflictTable td {
+    padding: 8px 4px;
+  }
+
+  .conflictTable th:last-child {
+    width: 100px;
+  }
+
+  .conflictToggle {
+    gap: 3px;
+    padding-inline: 6px;
+  }
+
+  .conflictItem {
+    padding: 10px;
+  }
 }

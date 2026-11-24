@@ -37,11 +37,12 @@
     </properties>
     <dependencyManagement>
         <dependencies>
-            <!-- Preserve the effective Commons version previously supplied by the unused Agent framework. -->
             <dependency>
                 <groupId>org.springframework.ai</groupId>
-                <artifactId>spring-ai-commons</artifactId>
+                <artifactId>spring-ai-bom</artifactId>
                 <version>1.1.2</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
             <dependency>
                 <groupId>com.baomidou</groupId>

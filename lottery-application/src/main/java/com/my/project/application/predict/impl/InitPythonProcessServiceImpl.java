@@ -45,7 +45,7 @@ public class InitPythonProcessServiceImpl implements InitPythonProcessService {
     }
 
     PythonConnectionPool createPool() throws IOException {
-        return new PythonConnectionPool(2, SCRIPT_NAME, modelProperties.getPath() + "/model");
+        return new PythonConnectionPool(1, SCRIPT_NAME, modelProperties.getPath() + "/model");
     }
 
     @Override
@@ -53,7 +53,7 @@ public class InitPythonProcessServiceImpl implements InitPythonProcessService {
         PythonConnectionPool pool = connectionPool;
         if (pool == null) throw new IllegalStateException("Python连接池尚未初始化或已关闭");
         IOException last = null;
-        for (int attempt = 1; attempt <= 2; attempt++) {
+        for (int attempt = 1; attempt <= 1; attempt++) {
             PythonConnection connection = null;
             try {
                 connection = pool.borrowConnection();

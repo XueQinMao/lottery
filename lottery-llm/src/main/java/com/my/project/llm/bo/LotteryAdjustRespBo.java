@@ -39,7 +39,7 @@ public class LotteryAdjustRespBo {
         private List<SingleTicket> singleTickets;
         /**
          * 最终推荐购买的复式玩法（唯一）。
-         * <p>红球 7-10、蓝球 2-5，综合全部候选与特征报告生成。
+         * <p>新推荐使用红球 7–9 个、蓝球 2–3 个，结合当期单式号码和预测特征生成。
          */
         private ComplexTicket complexTicket;
     }
@@ -67,15 +67,15 @@ public class LotteryAdjustRespBo {
     public enum TicketCategory { OPTIMIZED, RECOMMENDED, FULL_MATCH }
 
     /**
-     * 复式：红球 7-10 个，蓝球 2-5 个。
+     * 复式号码及注数，兼容旧版推荐归档。
      */
     @Data
     public static class ComplexTicket {
         /** 复式名称/说明 */
         private String name;
-        /** 复式红球（升序，7-10 个） */
+        /** 复式红球 */
         private List<Integer> redBalls;
-        /** 复式蓝球（升序，2-5 个） */
+        /** 复式蓝球 */
         private List<Integer> blueBalls;
         /** 注数 = C(红球个数, 6) × 蓝球个数 */
         private Integer totalBets;

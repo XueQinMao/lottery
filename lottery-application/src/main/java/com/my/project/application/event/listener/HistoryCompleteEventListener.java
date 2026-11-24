@@ -3,7 +3,7 @@ package com.my.project.application.event.listener;
 import com.my.project.infrastructure.persistence.entity.HistoryRecord;
 import com.my.project.application.event.HistoryCompleteEvent;
 import com.my.project.application.history.HistoryRecordService;
-import com.my.project.application.predict.PredictHitRecordService;
+import com.my.project.application.predict.NumberSettlementService;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -24,7 +24,7 @@ public class HistoryCompleteEventListener {
 
     private final HistoryRecordService historyRecordService;
 
-    private final PredictHitRecordService predictHitRecordService;
+    private final NumberSettlementService predictHitRecordService;
     
 
 

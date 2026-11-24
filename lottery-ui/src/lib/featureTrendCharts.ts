@@ -12,13 +12,15 @@ export async function exportFeatureTrendImages(
   await document.fonts.ready;
   const sheets: FeatureTrendSheet[] = [];
   const color = blue ? CHART_THEME.ballBlue : CHART_THEME.ballRed;
+  const targetCodes = input.context?.targetGroupCodes;
   for (const group of input.groups) {
     const pageCount = Math.ceil(group.series.length / ROWS_PER_SHEET);
     for (let page = 0; page < pageCount; page++) {
       signal.throwIfAborted();
       const rows = group.series.slice(page * ROWS_PER_SHEET, (page + 1) * ROWS_PER_SHEET);
       const code = `${group.code}-${page + 1}`;
-      const label = pageCount === 1 ? group.label : `${group.label} · ${page + 1}/${pageCount}`;
+      const role = targetCodes ? `${targetCodes.includes(group.code) ? "目标" : "关联"} · ` : "";
+      const label = role + (pageCount === 1 ? group.label : `${group.label} · ${page + 1}/${pageCount}`);
       const height = 100 + ROW_HEIGHT * rows.length;
       const chart = echarts.init(document.createElement("div"), null, {
         renderer: "canvas", width: SHEET_WIDTH, height, devicePixelRatio: 1,
@@ -42,7 +44,7 @@ export async function exportFeatureTrendImages(
           xAxis: rows.map((_, index) => ({
             type: "category", gridIndex: index, data: input.periods, boundaryGap: false,
             axisLabel: { interval: 0, rotate: 45, fontSize: 10, color: CHART_THEME.muted },
-            axisLine: { lineStyle: { color: CHART_THEME.axis } }, axisTick: { show: false },
+            axisLine: { onZero: group.min >= 0, lineStyle: { color: CHART_THEME.axis } }, axisTick: { show: false },
           })),
           yAxis: rows.map((_, index) => ({
             type: "value", gridIndex: index, min: group.min, max: group.max,

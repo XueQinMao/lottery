@@ -18,15 +18,26 @@ public class AdjustCompleteEvent extends ApplicationEvent {
 
     private final LotteryAdjustRespBo adjustRespBo;
     private final LocalDate drawDate;
+    private final Long llmCallLogId;
 
-    private AdjustCompleteEvent(Object source, LotteryAdjustRespBo adjustRespBo, LocalDate drawDate) {
+    private AdjustCompleteEvent(Object source, LotteryAdjustRespBo adjustRespBo, LocalDate drawDate, Long llmCallLogId) {
         super(source);
         this.adjustRespBo = adjustRespBo;
         this.drawDate = drawDate;
+        this.llmCallLogId = llmCallLogId;
     }
 
     public static AdjustCompleteEvent of(Object source, LotteryAdjustRespBo adjustRespBo, LocalDate drawDate) {
-        return new AdjustCompleteEvent(source, adjustRespBo, drawDate);
+        return of(source, adjustRespBo, drawDate, null);
+    }
+
+    public static AdjustCompleteEvent of(Object source, LotteryAdjustRespBo adjustRespBo, LocalDate drawDate,
+                                         Long llmCallLogId) {
+        return new AdjustCompleteEvent(source, adjustRespBo, drawDate, llmCallLogId);
+    }
+
+    public Long getLlmCallLogId() {
+        return llmCallLogId;
     }
 
     public LocalDate getDrawDate() {

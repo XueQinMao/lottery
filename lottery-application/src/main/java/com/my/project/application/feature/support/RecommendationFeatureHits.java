@@ -22,8 +22,9 @@ public final class RecommendationFeatureHits {
     private RecommendationFeatureHits() { }
 
     public static FeatureHitSummary single(List<Integer> reds, int blue, HybridRecommendationInput input) {
+        var sortedReds = reds.stream().sorted().toList();
         var hits = predicted(input.forecasts()).stream().map(feature -> {
-            var actual = actual(feature.kind(), reds, blue, input.redTemperature(), input.blueTemperature());
+            var actual = actual(feature.kind(), sortedReds, blue, input.redTemperature(), input.blueTemperature());
             var forecast = feature.forecast();
             var hit = new FeatureHit();
             hit.setCode(forecast.code());
@@ -45,7 +46,8 @@ public final class RecommendationFeatureHits {
     public static List<FeatureCoverage> complex(ComplexTicket ticket, HybridRecommendationInput input) {
         var features = predicted(input.forecasts());
         var combinations = new ArrayList<List<Integer>>();
-        chooseSix(ticket.getRedBalls(), 0, new ArrayList<>(6), combinations);
+        var sortedReds = ticket.getRedBalls().stream().sorted().toList();
+        chooseSix(sortedReds, 0, new ArrayList<>(6), combinations);
         return features.stream().map(feature -> {
             long main = 0;
             long alternate = 0;
@@ -93,6 +95,11 @@ public final class RecommendationFeatureHits {
 
     public static String actual(FeatureTrendKind kind, List<Integer> reds, int blue,
                                 TemperaturePool redPool, TemperaturePool bluePool) {
+        return actual(kind, reds, blue, redPool, bluePool, null);
+    }
+
+    public static String actual(FeatureTrendKind kind, List<Integer> reds, int blue,
+                                TemperaturePool redPool, TemperaturePool bluePool, Integer previousBlue) {
         return switch (kind) {
             case RED_ZONES -> LotteryFeatureTrendUtils.extract(reds, FeatureKind.THREE_ZONE);
             case RED_TEMPERATURE -> redPool == null ? null : IntStream.rangeClosed(0, 3).mapToObj(zone -> temperatureCounts(reds,
@@ -111,6 +118,7 @@ public final class RecommendationFeatureHits {
             case BLUE_PARITY -> blue % 2 == 0 ? "偶" : "奇";
             case BLUE_ROAD -> road(blue);
             case BLUE_SIZE -> blue <= 8 ? "小" : "大";
+            case BLUE_DELTA -> previousBlue == null ? null : Integer.toString(blue - previousBlue);
             case BLUE_INTERVAL -> {
                 int start = (blue - 1) / 4 * 4 + 1;
                 yield start + "-" + (start + 3);

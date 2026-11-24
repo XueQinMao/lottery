@@ -28,10 +28,11 @@ public class FeatureTrendPreparation {
         var sample = sample(endPeriod);
         var stats = history.analyzeFeatureStats(FeatureTrendInputs.SAMPLE_SIZE, sample.cutoff().getPeriod());
         Assert.isTrue(stats.getPeriods().equals(sample.trends().periods()), "特征统计与走势期号不一致，请刷新重试");
+        var temperature = ColdHotAnalysisUtils.calculate(sample.records());
         var items = Arrays.stream(FeatureTrendKind.values()).map(kind ->
-            new Item(kind.code(), kind.label(), kind.blue(), FeatureTrendInputs.select(sample.trends(), stats, kind))).toList();
+            new Item(kind.code(), kind.label(), kind.blue(), FeatureTrendInputs.select(sample.trends(), stats, kind, temperature))).toList();
         String target = targetPeriods.after(sample.cutoff());
-        return new Plan(sample.cutoff().getPeriod(), target, items, ColdHotAnalysisUtils.calculate(sample.records()));
+        return new Plan(sample.cutoff().getPeriod(), target, items, temperature);
     }
 
     public Prepared prepare(Run request, FeatureTrendKind kind, String source) {
@@ -41,7 +42,8 @@ public class FeatureTrendPreparation {
         if (stats != null) {
             Assert.isTrue(stats.getPeriods().equals(sample.trends().periods()), "特征统计与走势期号不一致，请刷新重试");
         }
-        FeatureTrendInput facts = FeatureTrendInputs.select(sample.trends(), stats, kind);
+        FeatureTrendInput facts = FeatureTrendInputs.select(sample.trends(), stats, kind,
+            ColdHotAnalysisUtils.calculate(sample.records()));
         Assert.isTrue(facts.equals(request.input()), "图片使用的数据与后台逐期数据不一致，请重新加载");
         var imageInfo = ZoneTrendImages.validateFeature(request.images(), FeatureTrendInputs.sheets(facts));
         return new Prepared(facts, imageInfo, targetPeriods.after(sample.cutoff()));
